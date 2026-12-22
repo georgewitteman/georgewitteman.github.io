@@ -108,10 +108,10 @@ Keep it short and easy to scan:
   servers (default `cloudflare-dns.com`; it also links to `bgp.he.net`),
   and `mask-api.icloud.com` (ranges workflow). The flight page's status
   link only points to a Google search and is never fetched.
-- `flight-calendar/airports.json` and `airlines.json`: one-time snapshots
-  (from `mwgg/Airports`, MIT, and OpenFlights), never refreshed. They're only
-  suggestions: the page accepts any airline text, and any airport's time
-  zone can be typed in.
+- `flight-calendar/airports.json`: a one-time snapshot of `mwgg/Airports`
+  (MIT, notice in `NOTICE.txt`), never refreshed. `airlines.json` is a short
+  handwritten list of major airlines. Both are only suggestions: the page
+  accepts any airline text, and any airport's time zone can be typed in.
 - `flight-calendar/`: the `.ics` uses `TZID` times with a `VTIMEZONE`
   generated from `Intl` for each zone, so no zone rules are bundled. The
   departure airport gets Apple's structured location so Calendar on a Mac
