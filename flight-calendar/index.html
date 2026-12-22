@@ -18,9 +18,22 @@
       button {
         font: inherit;
       }
+      /* Full-width controls with roomy touch targets for phones. */
+      input {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 2.75rem;
+        margin-top: 0.25rem;
+        padding: 0.25rem 0.5rem;
+      }
+      button {
+        min-height: 2.75rem;
+        padding: 0.25rem 0.75rem;
+      }
       label {
         display: block;
-        margin: 0.5rem 0;
+        margin: 0.75rem 0;
       }
       fieldset {
         margin-bottom: 1rem;
@@ -52,7 +65,10 @@
         <button id="add-return" type="button">Add return flight</button>
       </p>
 
-      <p><button type="submit">Make calendar file</button></p>
+      <p>
+        <button type="submit">Make calendar file</button>
+        <button id="start-over" type="button">Start over</button>
+      </p>
       <p id="error" role="alert" hidden></p>
     </form>
 
@@ -63,8 +79,8 @@
         <a id="open">Open in Calendar</a>
       </p>
       <p class="muted">
-        On an iPhone, "Open in Calendar" should show the events with an
-        "Add All" button. If it doesn't, use "Download", then open the file.
+        On an iPhone or iPad, "Open in Calendar" shows the events with an
+        "Add All" button. "Download" saves the file to open or keep.
       </p>
     </div>
 
@@ -80,18 +96,18 @@
     <template id="flight-template">
       <fieldset class="flight">
         <legend class="flight-title"></legend>
-        <label>Airline (code or name) <input class="airline" list="airlines" autocomplete="off" spellcheck="false" placeholder="AA"></label>
-        <label>Flight number <input class="number" required autocomplete="off" placeholder="41"></label>
+        <label>Airline <input class="airline" list="airlines" autocomplete="off" spellcheck="false" placeholder="Search by name"></label>
+        <label>Flight number <input class="number" required inputmode="numeric" autocomplete="off" placeholder="41"></label>
 
         <div class="airport" data-end="departure">
-          <label>From (airport code) <input class="code" required maxlength="3" list="airports" autocomplete="off" spellcheck="false" placeholder="SFO"></label>
+          <label>From (airport) <input class="code" required list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
           <label>Departs (local time) <input class="time" type="datetime-local" required></label>
           <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>
           <p class="airport-name muted"></p>
         </div>
 
         <div class="airport" data-end="arrival">
-          <label>To (airport code) <input class="code" required maxlength="3" list="airports" autocomplete="off" spellcheck="false" placeholder="JFK"></label>
+          <label>To (airport) <input class="code" required list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
           <label>Arrives (local time) <input class="time" type="datetime-local" required></label>
           <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>
           <p class="airport-name muted"></p>
@@ -143,8 +159,7 @@
           for (const airport of airportList) {
             airports.set(airport.code, airport);
             const option = document.createElement("option");
-            option.value = airport.code;
-            option.label = `${airport.name}${airport.city ? ", " + airport.city : ""}`;
+            option.value = airportOptionText(airport);
             airportOptions.append(option);
           }
 
@@ -152,8 +167,7 @@
           for (const [code, name] of Object.entries(airlineNames)) {
             airlines.set(code, name);
             const option = document.createElement("option");
-            option.value = code;
-            option.label = name;
+            option.value = airlineOptionText(code, name);
             airlineOptions.append(option);
           }
         } catch (error) {
@@ -163,14 +177,36 @@
 
         // Flights added before loading finished need their airports looked up.
         for (const airportBlock of flightsContainer.querySelectorAll(".airport")) {
-          updateAirport(airportBlock, false);
+          updateAirport(airportBlock, false, true);
         }
       }
 
-      // Fills in the name and time zone once the code matches a known
-      // airport. The time zone field stays editable to override it.
-      function updateAirport(airportBlock, fillZone) {
-        const code = airportBlock.querySelector(".code").value.trim().toUpperCase();
+      // The dropdown shows the name first, since that's what people search
+      // by, and the code in parentheses so it can be read back out.
+      // The city is left out when the name already includes it.
+      function airportOptionText(airport) {
+        const cityPrefix = airport.city && !airport.name.includes(airport.city) ? `${airport.city} \u2013 ` : "";
+        return `${cityPrefix}${airport.name} (${airport.code})`;
+      }
+
+      function airlineOptionText(code, name) {
+        return `${name} (${code})`;
+      }
+
+      // Reads the code from a dropdown choice like "Some Airport (ABC)". Text
+      // without parentheses is treated as a code as typed.
+      function codeFromField(text) {
+        const trimmed = text.trim();
+        const match = trimmed.match(/\(([A-Za-z0-9]{2,3})\)$/);
+        return (match ? match[1] : trimmed).toUpperCase();
+      }
+
+      // Fills in the time zone once the field matches a known airport. The
+      // time zone field stays editable to override it. A missing airport is
+      // only reported when asked, so searching by name doesn't show it
+      // while typing.
+      function updateAirport(airportBlock, fillZone, reportMissing) {
+        const code = codeFromField(airportBlock.querySelector(".code").value);
         const zoneInput = airportBlock.querySelector(".zone");
         const nameLine = airportBlock.querySelector(".airport-name");
         const airport = airports.get(code);
@@ -180,8 +216,8 @@
           if (fillZone || zoneInput.value === "") {
             zoneInput.value = airport.zone;
           }
-        } else if (code.length === 3 && airports.size > 0) {
-          nameLine.textContent = "Not in the airport list. Enter the time zone yourself.";
+        } else if (reportMissing && code !== "" && airports.size > 0) {
+          nameLine.textContent = "Not in the airport list. Enter its 3-letter code and time zone yourself.";
         } else {
           nameLine.textContent = "";
         }
@@ -195,27 +231,151 @@
         });
       }
 
-      function addFlight(airline, fromCode, toCode) {
+      // Adds a flight form. The times start at the given value, which is
+      // usually the previous arrival, so the date picker opens near the trip.
+      function addFlight(airline, fromAirport, toAirport, startTime) {
         const flight = flightTemplate.content.firstElementChild.cloneNode(true);
-        flight.querySelector(".airline").value = airline;
-        flight.querySelector('[data-end="departure"] .code').value = fromCode;
-        flight.querySelector('[data-end="arrival"] .code').value = toCode;
+        const airlineInput = flight.querySelector(".airline");
+        airlineInput.value = airline;
+        flight.querySelector('[data-end="departure"] .code').value = fromAirport;
+        flight.querySelector('[data-end="arrival"] .code').value = toAirport;
 
         for (const airportBlock of flight.querySelectorAll(".airport")) {
-          airportBlock.querySelector(".code").addEventListener("input", () => {
-            updateAirport(airportBlock, true);
+          const codeInput = airportBlock.querySelector(".code");
+          codeInput.addEventListener("input", () => {
+            updateAirport(airportBlock, true, false);
           });
-          updateAirport(airportBlock, true);
+          // On leaving the field, a typed code becomes the full dropdown text.
+          codeInput.addEventListener("change", () => {
+            const airport = airports.get(codeFromField(codeInput.value));
+            if (airport) {
+              codeInput.value = airportOptionText(airport);
+            }
+            updateAirport(airportBlock, true, true);
+          });
+          updateAirport(airportBlock, true, false);
         }
+
+        airlineInput.addEventListener("change", () => {
+          const code = codeFromField(airlineInput.value);
+          if (airlines.has(code)) {
+            airlineInput.value = airlineOptionText(code, airlines.get(code));
+          }
+        });
+
+        // Until the arrival is edited by hand, it follows the departure,
+        // since most flights land the same day.
+        const departureTime = flight.querySelector('[data-end="departure"] .time');
+        const arrivalTime = flight.querySelector('[data-end="arrival"] .time');
+        let arrivalEdited = false;
+        arrivalTime.addEventListener("input", () => {
+          arrivalEdited = true;
+        });
+        departureTime.addEventListener("input", () => {
+          if (!arrivalEdited) {
+            arrivalTime.value = departureTime.value;
+          }
+        });
+        departureTime.value = startTime;
+        arrivalTime.value = startTime;
 
         flight.querySelector(".remove").addEventListener("click", () => {
           flight.remove();
           renumberFlights();
+          saveDraft();
         });
 
         flightsContainer.append(flight);
         renumberFlights();
+        saveDraft();
       }
+
+      // The form is kept in this browser's local storage, so switching to
+      // another app and back doesn't lose it. Storage can be unavailable
+      // (for example in private browsing), so failures are ignored.
+      const draftKey = "flight-calendar-draft";
+
+      // An old draft is more likely a finished trip than one in progress.
+      const draftMaxAge = 2 * 24 * 60 * 60 * 1000;
+
+      function saveDraft() {
+        const draft = {
+          savedAt: Date.now(),
+          confirmation: document.getElementById("confirmation").value,
+          flights: [...flightsContainer.querySelectorAll(".flight")].map((flight) => {
+            const departure = flight.querySelector('[data-end="departure"]');
+            const arrival = flight.querySelector('[data-end="arrival"]');
+            return {
+              airline: flight.querySelector(".airline").value,
+              number: flight.querySelector(".number").value,
+              fromAirport: departure.querySelector(".code").value,
+              fromTime: departure.querySelector(".time").value,
+              fromZone: departure.querySelector(".zone").value,
+              toAirport: arrival.querySelector(".code").value,
+              toTime: arrival.querySelector(".time").value,
+              toZone: arrival.querySelector(".zone").value,
+            };
+          }),
+        };
+        try {
+          localStorage.setItem(draftKey, JSON.stringify(draft));
+        } catch {
+          // Not saving is fine.
+        }
+      }
+
+      function clearDraft() {
+        try {
+          localStorage.removeItem(draftKey);
+        } catch {
+          // Nothing to clear.
+        }
+      }
+
+      // Fills the form from the saved draft, or starts with one empty flight.
+      function restoreDraft() {
+        let draft = null;
+        try {
+          draft = JSON.parse(localStorage.getItem(draftKey));
+        } catch {
+          // Unreadable drafts are ignored.
+        }
+        if (!draft || !Array.isArray(draft.flights) || draft.flights.length === 0 || Date.now() - draft.savedAt > draftMaxAge) {
+          addFlight("", "", "", "");
+          return;
+        }
+
+        document.getElementById("confirmation").value = draft.confirmation ?? "";
+        for (const saved of draft.flights) {
+          addFlight(saved.airline ?? "", saved.fromAirport ?? "", saved.toAirport ?? "", saved.fromTime ?? "");
+          const flight = flightsContainer.lastElementChild;
+          const departure = flight.querySelector('[data-end="departure"]');
+          const arrival = flight.querySelector('[data-end="arrival"]');
+          flight.querySelector(".number").value = saved.number ?? "";
+          departure.querySelector(".zone").value = saved.fromZone ?? "";
+          arrival.querySelector(".zone").value = saved.toZone ?? "";
+          arrival.querySelector(".time").value = saved.toTime ?? "";
+
+          // An arrival that differs from the departure was edited by hand,
+          // so it should stop following the departure.
+          if (saved.toTime !== saved.fromTime) {
+            arrival.querySelector(".time").dispatchEvent(new Event("input"));
+          }
+        }
+      }
+
+      // Anything typed or chosen in the form is saved.
+      form.addEventListener("input", saveDraft);
+      form.addEventListener("change", saveDraft);
+
+      document.getElementById("start-over").addEventListener("click", () => {
+        clearDraft();
+        flightsContainer.replaceChildren();
+        document.getElementById("confirmation").value = "";
+        errorMessage.hidden = true;
+        output.hidden = true;
+        addFlight("", "", "", "");
+      });
 
       function tripEnds() {
         const flights = flightsContainer.querySelectorAll(".flight");
@@ -225,17 +385,27 @@
           airline: last.querySelector(".airline").value,
           firstFrom: first.querySelector('[data-end="departure"] .code').value,
           lastTo: last.querySelector('[data-end="arrival"] .code').value,
+          lastArrival: last.querySelector('[data-end="arrival"] .time').value,
         };
       }
 
+      // The buttons sit below the flights, so a new flight can start off
+      // screen. Focusing its number scrolls it into view, and the airline
+      // and airports are already filled in.
+      function focusNewFlight() {
+        flightsContainer.lastElementChild.querySelector(".number").focus();
+      }
+
       document.getElementById("add-flight").addEventListener("click", () => {
-        const { airline, lastTo } = tripEnds();
-        addFlight(airline, lastTo, "");
+        const { airline, lastTo, lastArrival } = tripEnds();
+        addFlight(airline, lastTo, "", lastArrival);
+        focusNewFlight();
       });
 
       document.getElementById("add-return").addEventListener("click", () => {
-        const { airline, firstFrom, lastTo } = tripEnds();
-        addFlight(airline, lastTo, firstFrom);
+        const { airline, firstFrom, lastTo, lastArrival } = tripEnds();
+        addFlight(airline, lastTo, firstFrom, lastArrival);
+        focusNewFlight();
       });
 
       function isValidZone(zone) {
@@ -406,14 +576,16 @@
       function showError(message) {
         errorMessage.textContent = message;
         errorMessage.hidden = false;
+        errorMessage.scrollIntoView({ block: "nearest" });
       }
 
       // Reads and checks one flight from the form. Returns null after
       // showing an error.
       function readFlight(flightElement, number) {
         const typedAirline = flightElement.querySelector(".airline").value.trim();
-        // A known code is shown in capitals; anything else is kept as typed.
-        const airline = airlines.has(typedAirline.toUpperCase()) ? typedAirline.toUpperCase() : typedAirline;
+        // A known airline becomes its code; anything else is kept as typed.
+        const airlineCode = codeFromField(typedAirline);
+        const airline = airlines.has(airlineCode) ? airlineCode : typedAirline;
         const flight = {
           airline,
           number: flightElement.querySelector(".number").value.trim(),
@@ -421,12 +593,12 @@
 
         for (const end of ["departure", "arrival"]) {
           const block = flightElement.querySelector(`[data-end="${end}"]`);
-          const code = block.querySelector(".code").value.trim().toUpperCase();
+          const code = codeFromField(block.querySelector(".code").value);
           const zone = block.querySelector(".zone").value.trim();
           const time = block.querySelector(".time").value;
 
           if (!/^[A-Z]{3}$/.test(code)) {
-            showError(`Flight ${number}: airport codes are three letters, like SFO.`);
+            showError(`Flight ${number}: pick an airport from the list, or type its 3-letter code, like SFO.`);
             return null;
           }
           if (!isValidZone(zone)) {
@@ -453,16 +625,19 @@
 
         const statusUrl = "https://www.google.com/search?q=" + encodeURIComponent(`${designator} flight status`);
 
-        const description = [
-          airlineName ? `${airlineName} ${flight.number}` : designator,
-          `Departs ${airportLabel(departure.code, departure.airport)}`,
-          `Arrives ${airportLabel(arrival.code, arrival.airport)}, ${arrival.time.replace("T", " ")} local time`,
-          `Flight time: ${formatDuration(arrival.timestamp - departure.timestamp)}`,
-        ];
+        // Groups are separated by blank lines. The dates are left out
+        // because the calendar already shows them with the event.
+        const description = [airlineName ? `${airlineName} ${flight.number}` : designator];
         if (confirmation) {
           description.push(`Confirmation: ${confirmation}`);
         }
-        description.push(`Flight status: ${statusUrl}`);
+        description.push(
+          "",
+          `From: ${airportLabel(departure.code, departure.airport)}`,
+          `To: ${airportLabel(arrival.code, arrival.airport)}`,
+          "",
+          `Flight time: ${formatDuration(arrival.timestamp - departure.timestamp)}`,
+        );
 
         const lines = [
           "BEGIN:VEVENT",
@@ -542,9 +717,14 @@
         openLink.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(text);
 
         output.hidden = false;
+        output.scrollIntoView({ block: "nearest" });
       });
 
-      addFlight("", "", "");
+      document.getElementById("confirmation").addEventListener("change", (event) => {
+        event.target.value = event.target.value.trim().toUpperCase();
+      });
+
+      restoreDraft();
       loadData();
     </script>
   </body>
