@@ -124,39 +124,37 @@
         }
       }
 
-      // Reads a tab-separated file into arrays of fields, one per line.
-      async function loadTable(url) {
+      async function loadJson(url) {
         const response = await fetch(url);
         if (!response.ok) {
           throw new Error(`${url}: ${response.status}`);
         }
-        const text = await response.text();
-        return text.split("\n").filter((line) => line !== "").map((line) => line.split("\t"));
+        return response.json();
       }
 
       async function loadData() {
         try {
-          const [airportRows, airlineRows] = await Promise.all([
-            loadTable("airports.tsv"),
-            loadTable("airlines.tsv"),
+          const [airportList, airlineNames] = await Promise.all([
+            loadJson("airports.json"),
+            loadJson("airlines.json"),
           ]);
 
-          const airportList = document.getElementById("airports");
-          for (const [code, name, city, country, latitude, longitude, zone] of airportRows) {
-            airports.set(code, { code, name, city, country, latitude, longitude, zone });
+          const airportOptions = document.getElementById("airports");
+          for (const airport of airportList) {
+            airports.set(airport.code, airport);
             const option = document.createElement("option");
-            option.value = code;
-            option.label = `${name}${city ? ", " + city : ""}`;
-            airportList.append(option);
+            option.value = airport.code;
+            option.label = `${airport.name}${airport.city ? ", " + airport.city : ""}`;
+            airportOptions.append(option);
           }
 
-          const airlineList = document.getElementById("airlines");
-          for (const [code, name] of airlineRows) {
+          const airlineOptions = document.getElementById("airlines");
+          for (const [code, name] of Object.entries(airlineNames)) {
             airlines.set(code, name);
             const option = document.createElement("option");
             option.value = code;
             option.label = name;
-            airlineList.append(option);
+            airlineOptions.append(option);
           }
         } catch (error) {
           console.error(error);
