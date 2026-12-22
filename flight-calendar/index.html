@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Flight calendar file</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        max-width: 40rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      /* Form controls default to a smaller font. Match the page instead,
+         which also stops iOS Safari zooming in on focus (it zooms below 16px). */
+      input,
+      button {
+        font: inherit;
+      }
+      label {
+        display: block;
+        margin: 0.5rem 0;
+      }
+      fieldset {
+        margin-bottom: 1rem;
+      }
+      .airport-name {
+        margin: 0.25rem 0 1rem;
+      }
+      .muted {
+        opacity: 0.7;
+      }
+    </style>
+  </head>
+  <body>
+    <p><a href="../">&larr; Home</a></p>
+    <h1>Flight calendar file</h1>
+    <p>
+      Enter your flights to get one calendar file with all of them. Times are
+      the local times at each airport, as printed on your ticket. For a round
+      trip or multiple cities, add more flights.
+    </p>
+
+    <form id="form">
+      <label>Confirmation code (optional) <input id="confirmation" autocomplete="off" spellcheck="false"></label>
+
+      <div id="flights"></div>
+
+      <p>
+        <button id="add-flight" type="button">Add flight</button>
+        <button id="add-return" type="button">Add return flight</button>
+      </p>
+
+      <p><button type="submit">Make calendar file</button></p>
+      <p id="error" role="alert" hidden></p>
+    </form>
+
+    <div id="output" hidden>
+      <p>
+        <a id="download">Download .ics</a>
+        &middot;
+        <a id="open">Open in Calendar</a>
+      </p>
+      <p class="muted">
+        On an iPhone, "Open in Calendar" should show the events with an
+        "Add All" button. If it doesn't, use "Download", then open the file.
+      </p>
+    </div>
+
+    <p id="data-warning" hidden>
+      The airport and airline lists didn't load, so look up each airport's
+      time zone yourself (a name like <code>America/Chicago</code>).
+    </p>
+
+    <datalist id="airports"></datalist>
+    <datalist id="airlines"></datalist>
+    <datalist id="zones"></datalist>
+
+    <template id="flight-template">
+      <fieldset class="flight">
+        <legend class="flight-title"></legend>
+        <label>Airline (code or name) <input class="airline" list="airlines" autocomplete="off" spellcheck="false" placeholder="AA"></label>
+        <label>Flight number <input class="number" required autocomplete="off" placeholder="41"></label>
+
+        <div class="airport" data-end="departure">
+          <label>From (airport code) <input class="code" required maxlength="3" list="airports" autocomplete="off" spellcheck="false" placeholder="SFO"></label>
+          <label>Departs (local time) <input class="time" type="datetime-local" required></label>
+          <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>
+          <p class="airport-name muted"></p>
+        </div>
+
+        <div class="airport" data-end="arrival">
+          <label>To (airport code) <input class="code" required maxlength="3" list="airports" autocomplete="off" spellcheck="false" placeholder="JFK"></label>
+          <label>Arrives (local time) <input class="time" type="datetime-local" required></label>
+          <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>
+          <p class="airport-name muted"></p>
+        </div>
+
+        <button class="remove" type="button">Remove flight</button>
+      </fieldset>
+    </template>
+
+    <script>
+      const form = document.getElementById("form");
+      const flightsContainer = document.getElementById("flights");
+      const flightTemplate = document.getElementById("flight-template");
+      const errorMessage = document.getElementById("error");
+      const output = document.getElementById("output");
+      const downloadLink = document.getElementById("download");
+      const openLink = document.getElementById("open");
+
+      // Look-ups by code. Empty if the data files fail to load.
+      const airports = new Map();
+      const airlines = new Map();
+
+      // Offer the known time zone names as suggestions, if the browser can list them.
+      if (typeof Intl.supportedValuesOf === "function") {
+        const zoneList = document.getElementById("zones");
+        for (const zone of Intl.supportedValuesOf("timeZone")) {
+          const option = document.createElement("option");
+          option.value = zone;
+          zoneList.append(option);
+        }
+      }
+
+      async function loadJson(url) {
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(`${url}: ${response.status}`);
+        }
+        return response.json();
+      }
+
+      async function loadData() {
+        try {
+          const [airportList, airlineNames] = await Promise.all([
+            loadJson("airports.json"),
+            loadJson("airlines.json"),
+          ]);
+
+          const airportOptions = document.getElementById("airports");
+          for (const airport of airportList) {
+            airports.set(airport.code, airport);
+            const option = document.createElement("option");
+            option.value = airport.code;
+            option.label = `${airport.name}${airport.city ? ", " + airport.city : ""}`;
+            airportOptions.append(option);
+          }
+
+          const airlineOptions = document.getElementById("airlines");
+          for (const [code, name] of Object.entries(airlineNames)) {
+            airlines.set(code, name);
+            const option = document.createElement("option");
+            option.value = code;
+            option.label = name;
+            airlineOptions.append(option);
+          }
+        } catch (error) {
+          console.error(error);
+          document.getElementById("data-warning").hidden = false;
+        }
+
+        // Flights added before loading finished need their airports looked up.
+        for (const airportBlock of flightsContainer.querySelectorAll(".airport")) {
+          updateAirport(airportBlock, false);
+        }
+      }
+
+      // Fills in the name and time zone once the code matches a known
+      // airport. The time zone field stays editable to override it.
+      function updateAirport(airportBlock, fillZone) {
+        const code = airportBlock.querySelector(".code").value.trim().toUpperCase();
+        const zoneInput = airportBlock.querySelector(".zone");
+        const nameLine = airportBlock.querySelector(".airport-name");
+        const airport = airports.get(code);
+
+        if (airport) {
+          nameLine.textContent = [airport.name, airport.city, airport.country].filter(Boolean).join(", ");
+          if (fillZone || zoneInput.value === "") {
+            zoneInput.value = airport.zone;
+          }
+        } else if (code.length === 3 && airports.size > 0) {
+          nameLine.textContent = "Not in the airport list. Enter the time zone yourself.";
+        } else {
+          nameLine.textContent = "";
+        }
+      }
+
+      function renumberFlights() {
+        const flights = flightsContainer.querySelectorAll(".flight");
+        flights.forEach((flight, i) => {
+          flight.querySelector(".flight-title").textContent = `Flight ${i + 1}`;
+          flight.querySelector(".remove").hidden = flights.length === 1;
+        });
+      }
+
+      function addFlight(airline, fromCode, toCode) {
+        const flight = flightTemplate.content.firstElementChild.cloneNode(true);
+        flight.querySelector(".airline").value = airline;
+        flight.querySelector('[data-end="departure"] .code').value = fromCode;
+        flight.querySelector('[data-end="arrival"] .code').value = toCode;
+
+        for (const airportBlock of flight.querySelectorAll(".airport")) {
+          airportBlock.querySelector(".code").addEventListener("input", () => {
+            updateAirport(airportBlock, true);
+          });
+          updateAirport(airportBlock, true);
+        }
+
+        flight.querySelector(".remove").addEventListener("click", () => {
+          flight.remove();
+          renumberFlights();
+        });
+
+        flightsContainer.append(flight);
+        renumberFlights();
+      }
+
+      function tripEnds() {
+        const flights = flightsContainer.querySelectorAll(".flight");
+        const first = flights[0];
+        const last = flights[flights.length - 1];
+        return {
+          airline: last.querySelector(".airline").value,
+          firstFrom: first.querySelector('[data-end="departure"] .code').value,
+          lastTo: last.querySelector('[data-end="arrival"] .code').value,
+        };
+      }
+
+      document.getElementById("add-flight").addEventListener("click", () => {
+        const { airline, lastTo } = tripEnds();
+        addFlight(airline, lastTo, "");
+      });
+
+      document.getElementById("add-return").addEventListener("click", () => {
+        const { airline, firstFrom, lastTo } = tripEnds();
+        addFlight(airline, lastTo, firstFrom);
+      });
+
+      function isValidZone(zone) {
+        try {
+          new Intl.DateTimeFormat("en-US", { timeZone: zone });
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      const zoneFormatters = new Map();
+
+      // How far ahead of UTC a zone is at a moment, in milliseconds.
+      function zoneOffset(zone, timestamp) {
+        if (!zoneFormatters.has(zone)) {
+          zoneFormatters.set(zone, new Intl.DateTimeFormat("en-US", {
+            timeZone: zone,
+            hourCycle: "h23",
+            year: "numeric",
+            month: "numeric",
+            day: "numeric",
+            hour: "numeric",
+            minute: "numeric",
+            second: "numeric",
+          }));
+        }
+        const values = {};
+        for (const part of zoneFormatters.get(zone).formatToParts(new Date(timestamp))) {
+          values[part.type] = Number(part.value);
+        }
+        const asIfUtc = Date.UTC(values.year, values.month - 1, values.day, values.hour, values.minute, values.second);
+        return asIfUtc - Math.floor(timestamp / 1000) * 1000;
+      }
+
+      // Turns a wall-clock time like "2030-05-01T14:30" in a zone into a
+      // UTC timestamp. The offset is looked up twice because the first guess
+      // can land on the other side of a daylight saving change.
+      function localToTimestamp(localTime, zone) {
+        const asIfUtc = Date.parse(localTime + ":00Z");
+        const guess = asIfUtc - zoneOffset(zone, asIfUtc);
+        return asIfUtc - zoneOffset(zone, guess);
+      }
+
+      // A time as iCalendar writes it without a zone, like 20300501T143000.
+      // The input is a timestamp that has already been shifted into local time.
+      function formatLocal(shiftedTimestamp) {
+        return new Date(shiftedTimestamp).toISOString().slice(0, 19).replace(/[-:]/g, "");
+      }
+
+      function formatUtc(timestamp) {
+        return new Date(timestamp).toISOString().replace(/[-:]|\.\d{3}/g, "");
+      }
+
+      // An offset as iCalendar writes it, like -0500 or +0530.
+      function formatOffset(milliseconds) {
+        const totalMinutes = Math.round(milliseconds / 60000);
+        const sign = totalMinutes < 0 ? "-" : "+";
+        const hours = String(Math.floor(Math.abs(totalMinutes) / 60)).padStart(2, "0");
+        const minutes = String(Math.abs(totalMinutes) % 60).padStart(2, "0");
+        return `${sign}${hours}${minutes}`;
+      }
+
+      // Builds a VTIMEZONE listing every offset change in a zone from a
+      // year before the first moment to a year after the last, so the
+      // calendar doesn't need its own copy of the zone's rules.
+      function buildTimezone(zone, firstTimestamp, lastTimestamp) {
+        const minute = 60 * 1000;
+        const day = 24 * 60 * minute;
+        const scanStart = firstTimestamp - 366 * day;
+        const scanEnd = lastTimestamp + 366 * day;
+
+        const startOffset = zoneOffset(zone, scanStart);
+        const lines = [
+          "BEGIN:VTIMEZONE",
+          `TZID:${zone}`,
+          "BEGIN:STANDARD",
+          "DTSTART:19700101T000000",
+          `TZOFFSETFROM:${formatOffset(startOffset)}`,
+          `TZOFFSETTO:${formatOffset(startOffset)}`,
+          "END:STANDARD",
+        ];
+
+        let previousTimestamp = scanStart;
+        let previousOffset = startOffset;
+        for (let timestamp = scanStart + day; timestamp <= scanEnd + day; timestamp += day) {
+          const offset = zoneOffset(zone, timestamp);
+          if (offset === previousOffset) {
+            previousTimestamp = timestamp;
+            continue;
+          }
+
+          // Narrow the change down to the minute it happens.
+          let before = previousTimestamp;
+          let after = timestamp;
+          while (after - before > minute) {
+            const middle = before + Math.max(minute, Math.floor((after - before) / 2 / minute) * minute);
+            if (zoneOffset(zone, middle) === previousOffset) {
+              before = middle;
+            } else {
+              after = middle;
+            }
+          }
+
+          const kind = offset > previousOffset ? "DAYLIGHT" : "STANDARD";
+          lines.push(
+            `BEGIN:${kind}`,
+            `DTSTART:${formatLocal(after + previousOffset)}`,
+            `TZOFFSETFROM:${formatOffset(previousOffset)}`,
+            `TZOFFSETTO:${formatOffset(offset)}`,
+            `END:${kind}`,
+          );
+          previousTimestamp = timestamp;
+          previousOffset = offset;
+        }
+
+        lines.push("END:VTIMEZONE");
+        return lines;
+      }
+
+      // Formats a length of time like "5 hr 30 min".
+      function formatDuration(milliseconds) {
+        const totalMinutes = Math.round(milliseconds / 60000);
+        const hours = Math.floor(totalMinutes / 60);
+        const minutes = totalMinutes % 60;
+        const parts = [];
+        if (hours > 0) {
+          parts.push(`${hours} hr`);
+        }
+        if (minutes > 0 || hours === 0) {
+          parts.push(`${minutes} min`);
+        }
+        return parts.join(" ");
+      }
+
+      // Escapes text values per RFC 5545: backslash, semicolon, comma, newline.
+      function escapeText(text) {
+        return text.replace(/[\\;,]/g, "\\$&").replace(/\n/g, "\\n");
+      }
+
+      // Lines over 75 bytes are split, each continuation starting with a space.
+      function foldLine(line) {
+        const encoder = new TextEncoder();
+        const chunks = [];
+        let chunk = "";
+        let chunkBytes = 0;
+        // The leading space on continuation lines counts toward the limit.
+        let limit = 75;
+        for (const character of line) {
+          const characterBytes = encoder.encode(character).length;
+          if (chunkBytes + characterBytes > limit) {
+            chunks.push(chunk);
+            chunk = "";
+            chunkBytes = 0;
+            limit = 74;
+          }
+          chunk += character;
+          chunkBytes += characterBytes;
+        }
+        chunks.push(chunk);
+        return chunks.join("\r\n ");
+      }
+
+      function airportLabel(code, airport) {
+        return airport ? `${airport.name} (${code})` : code;
+      }
+
+      function showError(message) {
+        errorMessage.textContent = message;
+        errorMessage.hidden = false;
+      }
+
+      // Reads and checks one flight from the form. Returns null after
+      // showing an error.
+      function readFlight(flightElement, number) {
+        const typedAirline = flightElement.querySelector(".airline").value.trim();
+        // A known code is shown in capitals; anything else is kept as typed.
+        const airline = airlines.has(typedAirline.toUpperCase()) ? typedAirline.toUpperCase() : typedAirline;
+        const flight = {
+          airline,
+          number: flightElement.querySelector(".number").value.trim(),
+        };
+
+        for (const end of ["departure", "arrival"]) {
+          const block = flightElement.querySelector(`[data-end="${end}"]`);
+          const code = block.querySelector(".code").value.trim().toUpperCase();
+          const zone = block.querySelector(".zone").value.trim();
+          const time = block.querySelector(".time").value;
+
+          if (!/^[A-Z]{3}$/.test(code)) {
+            showError(`Flight ${number}: airport codes are three letters, like SFO.`);
+            return null;
+          }
+          if (!isValidZone(zone)) {
+            showError(`Flight ${number}: time zones need to be names like America/Chicago.`);
+            return null;
+          }
+          flight[end] = { code, zone, time, timestamp: localToTimestamp(time, zone), airport: airports.get(code) };
+        }
+
+        if (flight.arrival.timestamp <= flight.departure.timestamp) {
+          showError(`Flight ${number} arrives before it departs. Check the times and time zones.`);
+          return null;
+        }
+        return flight;
+      }
+
+      function buildEvent(flight, confirmation) {
+        const { departure, arrival } = flight;
+        const designator = flight.airline ? `${flight.airline} ${flight.number}` : flight.number;
+        const airlineName = airlines.get(flight.airline);
+
+        // Zero-width spaces around the arrow let long titles wrap there.
+        const title = `${designator} \u2022 ${departure.code}\u200b\u2192\u200b${arrival.code}`;
+
+        const statusUrl = "https://www.google.com/search?q=" + encodeURIComponent(`${designator} flight status`);
+
+        const description = [
+          airlineName ? `${airlineName} ${flight.number}` : designator,
+          `Departs ${airportLabel(departure.code, departure.airport)}`,
+          `Arrives ${airportLabel(arrival.code, arrival.airport)}, ${arrival.time.replace("T", " ")} local time`,
+          `Flight time: ${formatDuration(arrival.timestamp - departure.timestamp)}`,
+        ];
+        if (confirmation) {
+          description.push(`Confirmation: ${confirmation}`);
+        }
+        description.push(`Flight status: ${statusUrl}`);
+
+        const lines = [
+          "BEGIN:VEVENT",
+          `UID:${crypto.randomUUID()}@flight-calendar`,
+          `DTSTAMP:${formatUtc(Date.now())}`,
+          `DTSTART;TZID=${departure.zone}:${formatLocal(Date.parse(departure.time + ":00Z"))}`,
+          `DTEND;TZID=${arrival.zone}:${formatLocal(Date.parse(arrival.time + ":00Z"))}`,
+          `SUMMARY:${escapeText(title)}`,
+          `LOCATION:${escapeText(airportLabel(departure.code, departure.airport))}`,
+        ];
+
+        // Apple Calendar turns a structured location into a map link. The
+        // parameter values are quoted, so they can't contain quotes.
+        const airport = departure.airport;
+        if (airport) {
+          const address = [airport.city, airport.country].filter(Boolean).join(", ").replace(/"/g, "");
+          const name = airportLabel(departure.code, airport).replace(/"/g, "");
+          lines.push(
+            `GEO:${airport.latitude};${airport.longitude}`,
+            `X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="${address}";X-APPLE-RADIUS=1000;X-TITLE="${name}":geo:${airport.latitude},${airport.longitude}`,
+          );
+        }
+
+        lines.push(
+          `DESCRIPTION:${escapeText(description.join("\n"))}`,
+          `URL:${statusUrl}`,
+          "END:VEVENT",
+        );
+        return lines;
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        errorMessage.hidden = true;
+        output.hidden = true;
+
+        const confirmation = document.getElementById("confirmation").value.trim();
+        const flights = [];
+        for (const [i, flightElement] of flightsContainer.querySelectorAll(".flight").entries()) {
+          const flight = readFlight(flightElement, i + 1);
+          if (!flight) {
+            return;
+          }
+          flights.push(flight);
+        }
+
+        // Each zone's definition covers the span of all times in that zone.
+        const zoneRanges = new Map();
+        for (const flight of flights) {
+          for (const end of [flight.departure, flight.arrival]) {
+            const range = zoneRanges.get(end.zone) ?? { first: end.timestamp, last: end.timestamp };
+            range.first = Math.min(range.first, end.timestamp);
+            range.last = Math.max(range.last, end.timestamp);
+            zoneRanges.set(end.zone, range);
+          }
+        }
+
+        const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//flight-calendar//EN", "CALSCALE:GREGORIAN"];
+        for (const [zone, range] of zoneRanges) {
+          lines.push(...buildTimezone(zone, range.first, range.last));
+        }
+        for (const flight of flights) {
+          lines.push(...buildEvent(flight, confirmation));
+        }
+        lines.push("END:VCALENDAR");
+
+        const text = lines.map(foldLine).join("\r\n") + "\r\n";
+
+        if (downloadLink.href.startsWith("blob:")) {
+          URL.revokeObjectURL(downloadLink.href);
+        }
+        downloadLink.href = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
+        downloadLink.download = "flights.ics";
+
+        // iPhone Safari can open a calendar data URL straight into an
+        // add-to-calendar sheet, which a downloaded file doesn't.
+        openLink.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(text);
+
+        output.hidden = false;
+      });
+
+      addFlight("", "", "");
+      loadData();
+    </script>
+  </body>
+</html>

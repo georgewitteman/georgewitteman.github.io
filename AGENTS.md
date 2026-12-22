@@ -106,7 +106,16 @@ Keep it short and easy to scan:
 - External services, each of which must fail gracefully: `icanhazip.com`
   and `cloudflare-dns.com` (iCloud page), the DNS page's example DoH
   servers (default `cloudflare-dns.com`; it also links to `bgp.he.net`),
-  and `mask-api.icloud.com` (ranges workflow).
+  and `mask-api.icloud.com` (ranges workflow). The flight page's status
+  link only points to a Google search and is never fetched.
+- `flight-calendar/airports.json`: a one-time snapshot of `mwgg/Airports`
+  (MIT, notice in `NOTICE.txt`), never refreshed. `airlines.json` is a short
+  handwritten list of major airlines. Both are only suggestions: the page
+  accepts any airline text, and any airport's time zone can be typed in.
+- `flight-calendar/`: the `.ics` uses `TZID` times with a `VTIMEZONE`
+  generated from `Intl` for each zone, so no zone rules are bundled. The
+  departure airport gets Apple's structured location so Calendar on a Mac
+  links it to Maps.
 - `icloud-private-relay/ranges.csv`: Apple's list, saved as-is (fields may
   be quoted). The daily workflow rejects downloads that don't look like the
   usual list; if it stops, the page keeps working with older data.
