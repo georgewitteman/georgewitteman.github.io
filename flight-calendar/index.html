@@ -295,8 +295,12 @@
       // (for example in private browsing), so failures are ignored.
       const draftKey = "flight-calendar-draft";
 
+      // An old draft is more likely a finished trip than one in progress.
+      const draftMaxAge = 2 * 24 * 60 * 60 * 1000;
+
       function saveDraft() {
         const draft = {
+          savedAt: Date.now(),
           confirmation: document.getElementById("confirmation").value,
           flights: [...flightsContainer.querySelectorAll(".flight")].map((flight) => {
             const departure = flight.querySelector('[data-end="departure"]');
@@ -336,7 +340,7 @@
         } catch {
           // Unreadable drafts are ignored.
         }
-        if (!draft || !Array.isArray(draft.flights) || draft.flights.length === 0) {
+        if (!draft || !Array.isArray(draft.flights) || draft.flights.length === 0 || Date.now() - draft.savedAt > draftMaxAge) {
           addFlight("", "", "", "");
           return;
         }
@@ -385,14 +389,23 @@
         };
       }
 
+      // The buttons sit below the flights, so a new flight can start off
+      // screen. Focusing its number scrolls it into view, and the airline
+      // and airports are already filled in.
+      function focusNewFlight() {
+        flightsContainer.lastElementChild.querySelector(".number").focus();
+      }
+
       document.getElementById("add-flight").addEventListener("click", () => {
         const { airline, lastTo, lastArrival } = tripEnds();
         addFlight(airline, lastTo, "", lastArrival);
+        focusNewFlight();
       });
 
       document.getElementById("add-return").addEventListener("click", () => {
         const { airline, firstFrom, lastTo, lastArrival } = tripEnds();
         addFlight(airline, lastTo, firstFrom, lastArrival);
+        focusNewFlight();
       });
 
       function isValidZone(zone) {
@@ -563,6 +576,7 @@
       function showError(message) {
         errorMessage.textContent = message;
         errorMessage.hidden = false;
+        errorMessage.scrollIntoView({ block: "nearest" });
       }
 
       // Reads and checks one flight from the form. Returns null after
@@ -703,6 +717,7 @@
         openLink.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(text);
 
         output.hidden = false;
+        output.scrollIntoView({ block: "nearest" });
       });
 
       document.getElementById("confirmation").addEventListener("change", (event) => {
