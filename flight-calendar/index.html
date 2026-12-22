@@ -26,6 +26,9 @@
         min-height: 2.75rem;
         margin-top: 0.25rem;
         padding: 0.25rem 0.5rem;
+        border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+        border-radius: 0.25rem;
+        /* Long airport names are cut off with an ellipsis instead. */
         text-overflow: ellipsis;
       }
       /* iOS Safari draws date inputs as a gray, centered pill in the accent
@@ -36,8 +39,6 @@
         min-width: 0;
         max-width: 100%;
         padding-block: 0.45rem;
-        border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
-        border-radius: 0.25rem;
         background-color: Canvas;
         color: inherit;
         line-height: 1.5;
