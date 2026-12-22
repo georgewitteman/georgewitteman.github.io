@@ -130,18 +130,18 @@
     <template id="flight-template">
       <fieldset class="flight">
         <legend class="flight-title"></legend>
-        <label>Airline <input class="airline" list="airlines" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
+        <label>Airline <input class="airline" autocapitalize="characters" list="airlines" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
         <label>Flight number <input class="number" required inputmode="numeric" autocomplete="off" placeholder="41"></label>
 
         <div class="airport" data-end="departure">
-          <label>From (airport) <input class="code" required list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
+          <label>From (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
           <p class="airport-note muted" hidden></p>
           <label>Departs (local time) <input class="time" type="datetime-local" required></label>
           <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>
         </div>
 
         <div class="airport" data-end="arrival">
-          <label>To (airport) <input class="code" required list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
+          <label>To (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
           <p class="airport-note muted" hidden></p>
           <label>Arrives (local time) <input class="time" type="datetime-local" required></label>
           <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>

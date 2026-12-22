@@ -21,7 +21,9 @@ it sits unmaintained. Every change should be judged against that.
   Baseline badge; "newly available" is not enough, since older devices that
   never update won't have it. The only exception is `Intl.DurationFormat`
   in `dns/`, which is checked for first; where it's missing, the readable
-  durations are left out. Don't use features that are experimental,
+  durations are left out. Cosmetic hints that other browsers ignore are also
+  fine: `autocapitalize` and `::-webkit-date-and-time-value` in
+  `flight-calendar/`. Don't use features that are experimental,
   non-standard, or deprecated (or likely to be). Never use `var`; use
   `const`/`let`.
 - **Use as few external services as possible.** Each one is something that
