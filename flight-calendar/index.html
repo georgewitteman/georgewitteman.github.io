@@ -32,30 +32,40 @@
         text-overflow: ellipsis;
       }
       /* iOS Safari draws date inputs as a gray, centered pill in the accent
-         color. Make them look like the other inputs. */
+         color, with the text at the top. Make them look like the other
+         inputs. */
       input[type="datetime-local"] {
         appearance: none;
         min-width: 0;
         max-width: 100%;
+        padding-block: 0.45rem;
         background-color: Canvas;
         color: inherit;
+        line-height: 1.5;
         text-align: start;
       }
       input[type="datetime-local"]::-webkit-date-and-time-value {
+        min-height: 1.5em;
         text-align: start;
       }
-      /* Setting a border makes Safari drop the arrow for inputs with
-         suggestions, so draw one. The browser's own arrow is hidden to
-         avoid two. */
+      /* Setting a border makes Safari drop its arrow for inputs with
+         suggestions, so draw one. The browser's own arrow, which opens the
+         list, is made invisible and stretched over it for a bigger tap
+         target. */
       input[list] {
-        padding-right: 2rem;
+        padding-right: 3rem;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='gray' stroke-width='1.5'/%3E%3C/svg%3E");
         background-repeat: no-repeat;
-        background-position: right 0.75rem center;
+        background-position: right 1rem center;
         background-size: 0.75rem;
       }
       input[list]::-webkit-calendar-picker-indicator {
-        display: none;
+        width: 3rem;
+        height: 100%;
+        margin: 0 -0.5rem 0 0;
+        padding: 0;
+        opacity: 0;
+        cursor: pointer;
       }
       button {
         min-height: 2.75rem;
@@ -90,7 +100,7 @@
     </p>
 
     <form id="form">
-      <label>Confirmation code (optional) <input id="confirmation" autocomplete="off" spellcheck="false"></label>
+      <label>Confirmation code (optional) <input id="confirmation" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
 
       <div id="flights"></div>
 
