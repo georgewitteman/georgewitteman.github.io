@@ -47,6 +47,10 @@
         display: block;
         margin: 0.75rem 0;
       }
+      /* The display above would otherwise override the hidden attribute. */
+      label[hidden] {
+        display: none;
+      }
       fieldset {
         margin-bottom: 1rem;
       }
@@ -108,7 +112,7 @@
     <template id="flight-template">
       <fieldset class="flight">
         <legend class="flight-title"></legend>
-        <label>Airline <input class="airline" list="airlines" autocomplete="off" spellcheck="false" placeholder="Search by name"></label>
+        <label>Airline <input class="airline" list="airlines" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
         <label>Flight number <input class="number" required inputmode="numeric" autocomplete="off" placeholder="41"></label>
 
         <div class="airport" data-end="departure">
@@ -171,7 +175,8 @@
           for (const airport of airportList) {
             airports.set(airport.code, airport);
             const option = document.createElement("option");
-            option.value = airportOptionText(airport);
+            option.value = airport.code;
+            option.label = airportOptionText(airport);
             airportOptions.append(option);
           }
 
@@ -179,7 +184,8 @@
           for (const [code, name] of Object.entries(airlineNames)) {
             airlines.set(code, name);
             const option = document.createElement("option");
-            option.value = airlineOptionText(code, name);
+            option.value = code;
+            option.label = name;
             airlineOptions.append(option);
           }
         } catch (error) {
@@ -193,33 +199,30 @@
         }
       }
 
-      // The dropdown shows the name first, since that's what people search
-      // by, and the code in parentheses so it can be read back out.
-      // The city is left out when the name already includes it.
+      // The dropdown label shows the name, since that's what people search
+      // by. The city is left out when the name already includes it.
       function airportOptionText(airport) {
         const cityPrefix = airport.city && !airport.name.includes(airport.city) ? `${airport.city} \u2013 ` : "";
-        return `${cityPrefix}${airport.name} (${airport.code})`;
+        return `${cityPrefix}${airport.name}`;
       }
 
-      function airlineOptionText(code, name) {
-        return `${name} (${code})`;
-      }
-
-      // Reads the code from a dropdown choice like "Some Airport (ABC)". Text
-      // without parentheses is treated as a code as typed.
+      // Reads the code from the field, in capitals. Text like
+      // "Some Airport (ABC)", which older saved drafts contain, gives "ABC".
       function codeFromField(text) {
         const trimmed = text.trim();
         const match = trimmed.match(/\(([A-Za-z0-9]{2,3})\)$/);
         return (match ? match[1] : trimmed).toUpperCase();
       }
 
-      // Fills in the time zone once the field matches a known airport. The
-      // time zone field stays editable to override it. An unknown airport is
-      // only reported when asked, so searching by name doesn't show it
-      // while typing.
+      // Fills in the time zone once the field matches a known airport, and
+      // hides the time zone field. It is only shown when the airport isn't
+      // known (or the list didn't load), so it can be entered by hand. An
+      // unknown airport is only reported when asked, so searching by name
+      // doesn't show it while typing.
       function updateAirport(airportBlock, fillZone, reportMissing) {
         const code = codeFromField(airportBlock.querySelector(".code").value);
         const zoneInput = airportBlock.querySelector(".zone");
+        const zoneLabel = zoneInput.closest("label");
         const note = airportBlock.querySelector(".airport-note");
         const airport = airports.get(code);
         note.textContent = "";
@@ -228,7 +231,17 @@
           if (fillZone || zoneInput.value === "") {
             zoneInput.value = airport.zone;
           }
-        } else if (reportMissing && code !== "" && airports.size > 0) {
+          zoneLabel.hidden = true;
+        } else if (airports.size === 0) {
+          zoneLabel.hidden = false;
+        } else if (code === "") {
+          zoneLabel.hidden = true;
+        } else if (reportMissing) {
+          // A zone left over from a previous airport would be wrong.
+          if (fillZone) {
+            zoneInput.value = "";
+          }
+          zoneLabel.hidden = false;
           note.textContent = "Not in the airport list. Enter its 3-letter code and time zone yourself.";
         }
         note.hidden = note.textContent === "";
@@ -256,11 +269,11 @@
           codeInput.addEventListener("input", () => {
             updateAirport(airportBlock, true, false);
           });
-          // On leaving the field, a typed code becomes the full dropdown text.
+          // On leaving the field, a known code is shown in capitals.
           codeInput.addEventListener("change", () => {
-            const airport = airports.get(codeFromField(codeInput.value));
-            if (airport) {
-              codeInput.value = airportOptionText(airport);
+            const code = codeFromField(codeInput.value);
+            if (airports.has(code)) {
+              codeInput.value = code;
             }
             updateAirport(airportBlock, true, true);
           });
@@ -270,7 +283,7 @@
         airlineInput.addEventListener("change", () => {
           const code = codeFromField(airlineInput.value);
           if (airlines.has(code)) {
-            airlineInput.value = airlineOptionText(code, airlines.get(code));
+            airlineInput.value = code;
           }
         });
 
@@ -365,6 +378,9 @@
           flight.querySelector(".number").value = saved.number ?? "";
           departure.querySelector(".zone").value = saved.fromZone ?? "";
           arrival.querySelector(".zone").value = saved.toZone ?? "";
+          for (const airportBlock of flight.querySelectorAll(".airport")) {
+            updateAirport(airportBlock, false, true);
+          }
           arrival.querySelector(".time").value = saved.toTime ?? "";
 
           // An arrival that differs from the departure was edited by hand,
