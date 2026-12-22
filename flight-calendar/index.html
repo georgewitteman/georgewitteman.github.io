@@ -26,6 +26,18 @@
         min-height: 2.75rem;
         margin-top: 0.25rem;
         padding: 0.25rem 0.5rem;
+        border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+        border-radius: 0.25rem;
+        /* Long airport names are cut off with an ellipsis instead. */
+        text-overflow: ellipsis;
+      }
+      /* iOS Safari draws date inputs as a centered pill wider than the
+         column. Removing the native appearance lets the sizing above apply. */
+      input[type="datetime-local"] {
+        appearance: none;
+        min-width: 0;
+        max-width: 100%;
+        text-align: start;
       }
       button {
         min-height: 2.75rem;
@@ -38,7 +50,7 @@
       fieldset {
         margin-bottom: 1rem;
       }
-      .airport-name {
+      .airport-note {
         margin: 0.25rem 0 1rem;
       }
       .muted {
@@ -101,16 +113,16 @@
 
         <div class="airport" data-end="departure">
           <label>From (airport) <input class="code" required list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
+          <p class="airport-note muted" hidden></p>
           <label>Departs (local time) <input class="time" type="datetime-local" required></label>
           <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>
-          <p class="airport-name muted"></p>
         </div>
 
         <div class="airport" data-end="arrival">
           <label>To (airport) <input class="code" required list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
+          <p class="airport-note muted" hidden></p>
           <label>Arrives (local time) <input class="time" type="datetime-local" required></label>
           <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>
-          <p class="airport-name muted"></p>
         </div>
 
         <button class="remove" type="button">Remove flight</button>
@@ -202,25 +214,24 @@
       }
 
       // Fills in the time zone once the field matches a known airport. The
-      // time zone field stays editable to override it. A missing airport is
+      // time zone field stays editable to override it. An unknown airport is
       // only reported when asked, so searching by name doesn't show it
       // while typing.
       function updateAirport(airportBlock, fillZone, reportMissing) {
         const code = codeFromField(airportBlock.querySelector(".code").value);
         const zoneInput = airportBlock.querySelector(".zone");
-        const nameLine = airportBlock.querySelector(".airport-name");
+        const note = airportBlock.querySelector(".airport-note");
         const airport = airports.get(code);
+        note.textContent = "";
 
         if (airport) {
-          nameLine.textContent = [airport.name, airport.city, airport.country].filter(Boolean).join(", ");
           if (fillZone || zoneInput.value === "") {
             zoneInput.value = airport.zone;
           }
         } else if (reportMissing && code !== "" && airports.size > 0) {
-          nameLine.textContent = "Not in the airport list. Enter its 3-letter code and time zone yourself.";
-        } else {
-          nameLine.textContent = "";
+          note.textContent = "Not in the airport list. Enter its 3-letter code and time zone yourself.";
         }
+        note.hidden = note.textContent === "";
       }
 
       function renumberFlights() {
