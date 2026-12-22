@@ -611,16 +611,21 @@
 
         const statusUrl = "https://www.google.com/search?q=" + encodeURIComponent(`${designator} flight status`);
 
-        const description = [
-          airlineName ? `${airlineName} ${flight.number}` : designator,
-          `Departs ${airportLabel(departure.code, departure.airport)}`,
-          `Arrives ${airportLabel(arrival.code, arrival.airport)}, ${arrival.time.replace("T", " ")} local time`,
-          `Flight time: ${formatDuration(arrival.timestamp - departure.timestamp)}`,
-        ];
+        // Groups are separated by blank lines. The dates are left out
+        // because the calendar already shows them with the event.
+        const description = [airlineName ? `${airlineName} ${flight.number}` : designator];
         if (confirmation) {
           description.push(`Confirmation: ${confirmation}`);
         }
-        description.push(`Flight status: ${statusUrl}`);
+        description.push(
+          "",
+          `From: ${airportLabel(departure.code, departure.airport)}`,
+          `To: ${airportLabel(arrival.code, arrival.airport)}`,
+          "",
+          `Flight time: ${formatDuration(arrival.timestamp - departure.timestamp)}`,
+          "",
+          `Flight status: ${statusUrl}`,
+        );
 
         const lines = [
           "BEGIN:VEVENT",
