@@ -18,9 +18,22 @@
       button {
         font: inherit;
       }
+      /* Full-width controls with roomy touch targets for phones. */
+      input {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 2.75rem;
+        margin-top: 0.25rem;
+        padding: 0.25rem 0.5rem;
+      }
+      button {
+        min-height: 2.75rem;
+        padding: 0.25rem 0.75rem;
+      }
       label {
         display: block;
-        margin: 0.5rem 0;
+        margin: 0.75rem 0;
       }
       fieldset {
         margin-bottom: 1rem;
@@ -52,7 +65,10 @@
         <button id="add-return" type="button">Add return flight</button>
       </p>
 
-      <p><button type="submit">Make calendar file</button></p>
+      <p>
+        <button type="submit">Make calendar file</button>
+        <button id="start-over" type="button">Start over</button>
+      </p>
       <p id="error" role="alert" hidden></p>
     </form>
 
@@ -81,7 +97,7 @@
       <fieldset class="flight">
         <legend class="flight-title"></legend>
         <label>Airline <input class="airline" list="airlines" autocomplete="off" spellcheck="false" placeholder="Search by name"></label>
-        <label>Flight number <input class="number" required autocomplete="off" placeholder="41"></label>
+        <label>Flight number <input class="number" required inputmode="numeric" autocomplete="off" placeholder="41"></label>
 
         <div class="airport" data-end="departure">
           <label>From (airport) <input class="code" required list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
@@ -266,11 +282,96 @@
         flight.querySelector(".remove").addEventListener("click", () => {
           flight.remove();
           renumberFlights();
+          saveDraft();
         });
 
         flightsContainer.append(flight);
         renumberFlights();
+        saveDraft();
       }
+
+      // The form is kept in this browser's local storage, so switching to
+      // another app and back doesn't lose it. Storage can be unavailable
+      // (for example in private browsing), so failures are ignored.
+      const draftKey = "flight-calendar-draft";
+
+      function saveDraft() {
+        const draft = {
+          confirmation: document.getElementById("confirmation").value,
+          flights: [...flightsContainer.querySelectorAll(".flight")].map((flight) => {
+            const departure = flight.querySelector('[data-end="departure"]');
+            const arrival = flight.querySelector('[data-end="arrival"]');
+            return {
+              airline: flight.querySelector(".airline").value,
+              number: flight.querySelector(".number").value,
+              fromAirport: departure.querySelector(".code").value,
+              fromTime: departure.querySelector(".time").value,
+              fromZone: departure.querySelector(".zone").value,
+              toAirport: arrival.querySelector(".code").value,
+              toTime: arrival.querySelector(".time").value,
+              toZone: arrival.querySelector(".zone").value,
+            };
+          }),
+        };
+        try {
+          localStorage.setItem(draftKey, JSON.stringify(draft));
+        } catch {
+          // Not saving is fine.
+        }
+      }
+
+      function clearDraft() {
+        try {
+          localStorage.removeItem(draftKey);
+        } catch {
+          // Nothing to clear.
+        }
+      }
+
+      // Fills the form from the saved draft, or starts with one empty flight.
+      function restoreDraft() {
+        let draft = null;
+        try {
+          draft = JSON.parse(localStorage.getItem(draftKey));
+        } catch {
+          // Unreadable drafts are ignored.
+        }
+        if (!draft || !Array.isArray(draft.flights) || draft.flights.length === 0) {
+          addFlight("", "", "", "");
+          return;
+        }
+
+        document.getElementById("confirmation").value = draft.confirmation ?? "";
+        for (const saved of draft.flights) {
+          addFlight(saved.airline ?? "", saved.fromAirport ?? "", saved.toAirport ?? "", saved.fromTime ?? "");
+          const flight = flightsContainer.lastElementChild;
+          const departure = flight.querySelector('[data-end="departure"]');
+          const arrival = flight.querySelector('[data-end="arrival"]');
+          flight.querySelector(".number").value = saved.number ?? "";
+          departure.querySelector(".zone").value = saved.fromZone ?? "";
+          arrival.querySelector(".zone").value = saved.toZone ?? "";
+          arrival.querySelector(".time").value = saved.toTime ?? "";
+
+          // An arrival that differs from the departure was edited by hand,
+          // so it should stop following the departure.
+          if (saved.toTime !== saved.fromTime) {
+            arrival.querySelector(".time").dispatchEvent(new Event("input"));
+          }
+        }
+      }
+
+      // Anything typed or chosen in the form is saved.
+      form.addEventListener("input", saveDraft);
+      form.addEventListener("change", saveDraft);
+
+      document.getElementById("start-over").addEventListener("click", () => {
+        clearDraft();
+        flightsContainer.replaceChildren();
+        document.getElementById("confirmation").value = "";
+        errorMessage.hidden = true;
+        output.hidden = true;
+        addFlight("", "", "", "");
+      });
 
       function tripEnds() {
         const flights = flightsContainer.querySelectorAll(".flight");
@@ -601,7 +702,11 @@
         output.hidden = false;
       });
 
-      addFlight("", "", "", "");
+      document.getElementById("confirmation").addEventListener("change", (event) => {
+        event.target.value = event.target.value.trim().toUpperCase();
+      });
+
+      restoreDraft();
       loadData();
     </script>
   </body>
