@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Timestamp converter</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        max-width: 40rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      /* Form controls default to a smaller font. Match the page instead,
+         which also stops iOS Safari zooming in on focus (it zooms below 16px). */
+      input,
+      button {
+        font: inherit;
+      }
+      input {
+        box-sizing: border-box;
+        display: block;
+        width: 100%;
+        padding: 0.25rem 0.5rem;
+      }
+      dt,
+      .muted {
+        opacity: 0.7;
+      }
+      dd {
+        margin: 0 0 0.75rem;
+        overflow-wrap: anywhere;
+      }
+      .problem {
+        color: light-dark(firebrick, lightcoral);
+      }
+    </style>
+  </head>
+  <body>
+    <p><a href="../">&larr; Home</a></p>
+    <h1>Timestamp converter</h1>
+
+    <!-- With no script involved, submitting loads this page again with the
+         fields in its address, so links, Back, and reloading all work. -->
+    <form>
+      <p><label>Unix time or ISO date <input id="time" name="t" required placeholder="e.g. 1900000000" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
+      <p><label>Also show in this time zone (optional) <input id="zone" name="zone" list="zones" placeholder="e.g. Asia/Tokyo" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
+      <datalist id="zones"></datalist>
+      <button>Convert</button>
+    </form>
+    <p>
+      <span class="muted">Examples:</span>
+      <a href="?t=now">now</a>
+      &middot;
+      <a href="?t=1900000000">1900000000</a>
+      &middot;
+      <a href="?t=2030-03-17T17:46Z">2030-03-17T17:46Z</a>
+    </p>
+
+    <div id="results"></div>
+
+    <script>
+      // The unit of a Unix time is guessed from its length, since present-day
+      // times have 10, 13, 16, or 19 digits. nanosecondDigits is how many more
+      // digits it takes to turn the unit into nanoseconds.
+      const UNIX_UNITS = [
+        { name: "seconds", maxLength: 11, nanosecondDigits: 9 },
+        { name: "milliseconds", maxLength: 14, nanosecondDigits: 6 },
+        { name: "microseconds", maxLength: 17, nanosecondDigits: 3 },
+        { name: "nanoseconds", maxLength: Infinity, nanosecondDigits: 0 },
+      ];
+
+      // Returns { instant, readAs }, or null if the text isn't a Unix time.
+      // Throws a RangeError if it's too far away for Temporal.
+      function parseUnixTime(text) {
+        // An optional minus sign, digits, and optionally a dot and more digits.
+        const match = text.match(/^(-?)(\d+)(?:\.(\d+))?$/);
+        if (match === null) {
+          return null;
+        }
+
+        const [, sign, whole, fraction = ""] = match;
+        const unit = UNIX_UNITS.find(({ maxLength }) => whole.length <= maxLength);
+
+        // Moves the decimal point by moving digits, because multiplying would
+        // round. In seconds, "1.5" becomes "1" and "500000000".
+        const movedDigits = fraction.slice(0, unit.nanosecondDigits).padEnd(unit.nanosecondDigits, "0");
+        return {
+          instant: Temporal.Instant.fromEpochNanoseconds(BigInt(sign + whole + movedDigits)),
+          readAs: `Unix time in ${unit.name}`,
+        };
+      }
+
+      // Returns { instant, readAs }. Throws a RangeError if the text isn't a
+      // time. Each kind of Temporal value accepts a different kind of text.
+      function parseTime(text) {
+        if (text.toLowerCase() === "now") {
+          return { instant: Temporal.Now.instant(), readAs: "the time this page loaded" };
+        }
+
+        const unixTime = parseUnixTime(text);
+        if (unixTime !== null) {
+          return unixTime;
+        }
+
+        // Named zone, like 2030-03-17T12:46[America/Chicago].
+        try {
+          const zonedTime = Temporal.ZonedDateTime.from(text);
+          return { instant: zonedTime.toInstant(), readAs: `ISO date in ${zonedTime.timeZoneId}` };
+        } catch {
+          // Not this kind. Try the next.
+        }
+
+        // UTC offset, like 2030-03-17T12:46-05:00, or Z for UTC.
+        try {
+          return { instant: Temporal.Instant.from(text), readAs: "ISO date with a UTC offset" };
+        } catch {
+          // Not this kind. Try the next.
+        }
+
+        // No zone, like 2030-03-17T12:46 or 2030-03-17.
+        const localTime = Temporal.PlainDateTime.from(text).toZonedDateTime(Temporal.Now.timeZoneId());
+        return { instant: localTime.toInstant(), readAs: "ISO date in your time zone, since it doesn't name one" };
+      }
+
+      // Describes the gap between two times, like "2 days, 3 hours ago".
+      function describeDistance(now, time) {
+        const duration = now.until(time, { largestUnit: "years", smallestUnit: "seconds" });
+        const units = ["years", "months", "days", "hours", "minutes", "seconds"];
+
+        const parts = [];
+        for (const unit of units) {
+          // Every part of a duration to the past is negative.
+          const count = Math.abs(duration[unit]);
+          if (count === 1) {
+            parts.push(`1 ${unit.slice(0, -1)}`);
+          } else if (count > 1) {
+            parts.push(`${count} ${unit}`);
+          }
+        }
+
+        if (parts.length === 0) {
+          return "right now";
+        }
+        if (duration.sign < 0) {
+          return `${parts.join(", ")} ago`;
+        }
+        return `in ${parts.join(", ")}`;
+      }
+
+      const results = document.getElementById("results");
+
+      function addElement(parent, tag, text, className = "") {
+        const child = document.createElement(tag);
+        child.textContent = text;
+        child.className = className;
+        parent.append(child);
+        return child;
+      }
+
+      function addRow(list, label, text) {
+        addElement(list, "dt", label);
+        addElement(list, "dd", text);
+      }
+
+      function formatInZone(instant, zone) {
+        return instant.toZonedDateTimeISO(zone).toLocaleString(undefined, { dateStyle: "full", timeStyle: "long" });
+      }
+
+      function showTime({ instant, readAs }, extraZone) {
+        const localZone = Temporal.Now.timeZoneId();
+        const list = addElement(results, "dl", "");
+
+        addRow(list, `Your time (${localZone})`, formatInZone(instant, localZone));
+        if (extraZone !== "") {
+          try {
+            addRow(list, extraZone, formatInZone(instant, extraZone));
+          } catch {
+            addRow(list, extraZone, "Not a known time zone. Use a name like America/Chicago.");
+          }
+        }
+        addRow(list, "UTC", formatInZone(instant, "UTC"));
+        addRow(list, "From now", describeDistance(Temporal.Now.zonedDateTimeISO(), instant.toZonedDateTimeISO(localZone)));
+        addRow(list, "ISO 8601", instant.toString());
+        // Rounds down, like epochMilliseconds does, so that times before 1970
+        // agree with each other.
+        addRow(list, "Unix seconds", Math.floor(instant.epochMilliseconds / 1000).toString());
+        addRow(list, "Unix milliseconds", instant.epochMilliseconds.toString());
+        addRow(list, "Read as", readAs);
+      }
+
+      for (const zone of Intl.supportedValuesOf("timeZone")) {
+        const option = document.createElement("option");
+        option.value = zone;
+        document.getElementById("zones").append(option);
+      }
+
+      const parameters = new URLSearchParams(location.search);
+      const timeText = (parameters.get("t") ?? "").trim();
+      const extraZone = (parameters.get("zone") ?? "").trim();
+      document.getElementById("time").value = timeText;
+      document.getElementById("zone").value = extraZone;
+
+      if (timeText !== "") {
+        // The time in the title tells history entries apart.
+        document.title = `${timeText} \u2013 Timestamp converter`;
+
+        let parsedTime = null;
+        try {
+          parsedTime = parseTime(timeText);
+        } catch {
+          addElement(results, "p", "That doesn't look like a time. Try a Unix time or a date like 2030-03-17T17:46Z.", "problem");
+        }
+        if (parsedTime !== null) {
+          showTime(parsedTime, extraZone);
+        }
+      }
+    </script>
+  </body>
+</html>
