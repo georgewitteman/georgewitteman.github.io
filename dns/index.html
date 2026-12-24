@@ -247,7 +247,8 @@
         // also writes IPv4 addresses out in full, like 127.1 as 127.0.0.1.
         let name;
         try {
-          name = new URL("http://" + host).hostname;
+          // Some browsers write the "*" in a name like *.example.com as %2A.
+          name = new URL("http://" + host).hostname.replaceAll("%2A", "*");
         } catch {
           return null;
         }
