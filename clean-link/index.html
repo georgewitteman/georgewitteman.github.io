@@ -51,13 +51,13 @@
 
     <p id="paste-row" hidden><button id="paste" type="button">Paste</button></p>
 
-    <p id="error" hidden>That doesn't look like a link.</p>
+    <p id="error" role="status" hidden>That doesn't look like a link.</p>
 
     <div id="output" hidden>
       <p class="result"><a id="result" target="_blank" rel="noreferrer"></a></p>
       <p>
         <button id="copy" type="button">Copy</button>
-        <span id="summary" class="muted"></span>
+        <span id="summary" class="muted" role="status"></span>
       </p>
       <p id="short-link-note" class="muted" hidden>
         This is a short link, which hides the real address. Open it, then

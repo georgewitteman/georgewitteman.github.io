@@ -27,7 +27,7 @@
         min-height: 2.75rem;
         margin-top: 0.25rem;
         padding: 0.25rem 0.5rem;
-        border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+        border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
         border-radius: 0.25rem;
         /* Long airport names are cut off with an ellipsis instead. */
         text-overflow: ellipsis;
@@ -98,7 +98,7 @@
       <p id="error" role="alert" hidden></p>
     </form>
 
-    <div id="output" hidden>
+    <div id="output" role="status" hidden>
       <p>
         <a id="download">Download .ics</a>
         &middot;
@@ -128,14 +128,14 @@
 
         <div class="airport" data-end="departure">
           <label>From (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
-          <p class="airport-note muted" hidden></p>
+          <p class="airport-note muted" role="status" hidden></p>
           <label>Departs (local time) <input class="time" type="datetime-local" max="9999-12-31T23:59" required></label>
           <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>
         </div>
 
         <div class="airport" data-end="arrival">
           <label>To (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
-          <p class="airport-note muted" hidden></p>
+          <p class="airport-note muted" role="status" hidden></p>
           <label>Arrives (local time) <input class="time" type="datetime-local" max="9999-12-31T23:59" required></label>
           <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>
         </div>
