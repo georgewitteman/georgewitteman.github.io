@@ -19,13 +19,13 @@ it sits unmaintained. Every change should be judged against that.
   Anything that can go away, break, or need patching does not belong here.
 - **Only use Baseline "widely available" web features.** Check MDN's
   Baseline badge; "newly available" is not enough, since older devices that
-  never update won't have it. The only exception is `Intl.DurationFormat`
-  in `dns/`, which is checked for first; where it's missing, the readable
-  durations are left out. Cosmetic hints that other browsers ignore are also
-  fine, like `autocapitalize`, `autocorrect`, and
-  `::-webkit-date-and-time-value`. Don't use features that are experimental,
-  non-standard, or deprecated (or likely to be). Never use `var`; use
-  `const`/`let`.
+  never update won't have it. The only exception is `Temporal`. Cosmetic hints
+  that other browsers ignore are also fine, like `autocapitalize`,
+  `autocorrect`, and `::-webkit-date-and-time-value`. Don't use features that
+  are experimental, non-standard, or deprecated (or likely to be). Never use
+  `var`; use `const`/`let`.
+- **Use `Temporal` for dates and times**, never `Date`. Don't add fallbacks
+  for browsers without it.
 - **Use as few external services as possible.** Each one is something that
   can disappear. If a page needs one, make it fail gracefully.
 - **Never put untrusted data into HTML.** Write anything from user input,
@@ -123,7 +123,7 @@ Keep it short and easy to scan:
   handwritten list of major airlines. Both are only suggestions: the page
   accepts any airline text, and any airport's time zone can be typed in.
 - `flight-calendar/`: the `.ics` uses `TZID` times with a `VTIMEZONE`
-  generated from `Intl` for each zone, so no zone rules are bundled. The
+  generated from `Temporal` for each zone, so no zone rules are bundled. The
   departure airport gets Apple's structured location so Calendar on a Mac
   links it to Maps.
 - `icloud-private-relay/ranges.csv`: Apple's list, saved as-is (fields may

@@ -259,51 +259,24 @@
         return { name: name, ip: null };
       }
 
-      // Not every browser has Intl.DurationFormat. Where it's missing,
-      // durations are shown in plain seconds only.
-      const durationFormat = "DurationFormat" in Intl ? new Intl.DurationFormat("en", { style: "long" }) : null;
-
       // 300 becomes "5 minutes", 90061 becomes "1 day, 1 hour, 1 minute, 1 second".
-      // Returns null if the browser can't format durations.
       function readableDuration(totalSeconds) {
-        if (durationFormat === null) {
-          return null;
-        }
         if (totalSeconds === 0) {
           return "0 seconds";
         }
-        // DurationFormat doesn't carry seconds over into larger units, so split them here.
-        const units = [
-          ["days", 86400],
-          ["hours", 3600],
-          ["minutes", 60],
-          ["seconds", 1],
-        ];
-        const duration = {};
-        let remaining = totalSeconds;
-        for (const [unit, size] of units) {
-          duration[unit] = Math.floor(remaining / size);
-          remaining -= duration[unit] * size;
-        }
-        return durationFormat.format(duration);
+        // round() carries the seconds over into larger units.
+        const duration = Temporal.Duration.from({ seconds: totalSeconds }).round({ largestUnit: "day" });
+        return duration.toLocaleString("en", { style: "long" });
       }
 
-      // "300 (5 minutes)", or just "300" without DurationFormat.
+      // "300 (5 minutes)".
       function formatTtl(ttl) {
-        const readable = readableDuration(ttl);
-        if (readable === null) {
-          return String(ttl);
-        }
-        return ttl + " (" + readable + ")";
+        return ttl + " (" + readableDuration(ttl) + ")";
       }
 
-      // "7200 seconds (2 hours)", or just "7200 seconds" without DurationFormat.
+      // "7200 seconds (2 hours)".
       function formatSeconds(seconds) {
-        const readable = readableDuration(seconds);
-        if (readable === null) {
-          return seconds + " seconds";
-        }
-        return seconds + " seconds (" + readable + ")";
+        return seconds + " seconds (" + readableDuration(seconds) + ")";
       }
 
       function withoutTrailingDot(name) {
@@ -1218,7 +1191,7 @@
           summary,
           "p",
           "Checked " + typeCount + " with " + server.host + " in " + seconds.toFixed(1) +
-            " seconds, at " + new Date().toLocaleTimeString() + "."
+            " seconds, at " + Temporal.Now.plainTimeISO().toLocaleString() + "."
         );
         const dnssec = describeDnssec(types, outcomes);
         if (dnssec) {

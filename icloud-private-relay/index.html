@@ -251,37 +251,29 @@
       // refreshed. An old date means the automatic updates have stopped. If
       // the file is missing or unreadable, the date is just left out.
       const STALE_AFTER_DAYS = 30;
-      const DAY_MS = 24 * 60 * 60 * 1000;
 
       async function showDataDate(meta) {
-        let dateText;
+        let updated;
         try {
           const response = await fetch("ranges-updated.txt");
           if (!response.ok) {
             return;
           }
-          dateText = (await response.text()).trim();
+          // Throws if the text isn't a date.
+          updated = Temporal.PlainDate.from((await response.text()).trim());
         } catch {
           return;
         }
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) {
-          return;
-        }
-        // Read and shown as UTC, so the date doesn't shift with the
-        // visitor's time zone.
-        const updated = new Date(dateText + "T00:00:00Z");
-        if (Number.isNaN(updated.getTime())) {
-          return;
-        }
 
-        const shownDate = updated.toLocaleDateString(undefined, {
+        const shownDate = updated.toLocaleString(undefined, {
           year: "numeric",
           month: "short",
           day: "numeric",
-          timeZone: "UTC",
         });
         meta.append(` Last refreshed ${shownDate}.`);
-        if ((Date.now() - updated.getTime()) / DAY_MS > STALE_AFTER_DAYS) {
+        // The file's date is in UTC.
+        const age = updated.until(Temporal.Now.plainDateISO("UTC"));
+        if (age.days > STALE_AFTER_DAYS) {
           meta.append(" Automatic updates may have stopped, so results may be out of date.");
         }
       }

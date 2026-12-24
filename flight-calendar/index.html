@@ -336,11 +336,11 @@
       const draftKey = "flight-calendar-draft";
 
       // An old draft is more likely a finished trip than one in progress.
-      const draftMaxAge = 2 * 24 * 60 * 60 * 1000;
+      const draftMaxAge = { hours: 48 };
 
       function saveDraft() {
         const draft = {
-          savedAt: Date.now(),
+          savedAt: Temporal.Now.instant().epochMilliseconds,
           confirmation: document.getElementById("confirmation").value,
           flights: [...flightsContainer.querySelectorAll(".flight")].map((flight) => {
             const departure = flight.querySelector('[data-end="departure"]');
@@ -380,7 +380,8 @@
         } catch {
           // Unreadable drafts are ignored.
         }
-        if (!draft || !Array.isArray(draft.flights) || draft.flights.length === 0 || Date.now() - draft.savedAt > draftMaxAge) {
+        const oldestAllowed = Temporal.Now.instant().subtract(draftMaxAge).epochMilliseconds;
+        if (!draft || !Array.isArray(draft.flights) || draft.flights.length === 0 || draft.savedAt < oldestAllowed) {
           addFlight("", "", "", "");
           return;
         }
@@ -451,134 +452,78 @@
         focusNewFlight();
       });
 
-      function isValidZone(zone) {
-        // Browsers also accept offsets like +05:30, but a calendar file can't
+      // Returns the time in the zone as a Temporal.ZonedDateTime, or null if the
+      // zone isn't a real name.
+      function toZonedTime(localTime, zone) {
+        // Temporal also accepts offsets like +05:30, but a calendar file can't
         // use one as a zone name. Real names all start with a letter.
         if (!/^[a-z]/i.test(zone)) {
-          return false;
+          return null;
         }
         try {
-          new Intl.DateTimeFormat("en-US", { timeZone: zone });
-          return true;
+          return Temporal.PlainDateTime.from(localTime).toZonedDateTime(zone);
         } catch {
-          return false;
+          return null;
         }
       }
 
-      const zoneFormatters = new Map();
-
-      // How far ahead of UTC a zone is at a moment, in milliseconds.
-      function zoneOffset(zone, timestamp) {
-        if (!zoneFormatters.has(zone)) {
-          zoneFormatters.set(zone, new Intl.DateTimeFormat("en-US", {
-            timeZone: zone,
-            hourCycle: "h23",
-            year: "numeric",
-            month: "numeric",
-            day: "numeric",
-            hour: "numeric",
-            minute: "numeric",
-            second: "numeric",
-          }));
-        }
-        const values = {};
-        for (const part of zoneFormatters.get(zone).formatToParts(new Date(timestamp))) {
-          values[part.type] = Number(part.value);
-        }
-        const asIfUtc = Date.UTC(values.year, values.month - 1, values.day, values.hour, values.minute, values.second);
-        return asIfUtc - Math.floor(timestamp / 1000) * 1000;
+      // The local time as iCalendar writes it, like 20300501T143000.
+      function formatLocal(zonedTime) {
+        return zonedTime.toPlainDateTime().toString({ smallestUnit: "second" }).replace(/[-:]/g, "");
       }
 
-      // Turns a wall-clock time like "2030-05-01T14:30" in a zone into a
-      // UTC timestamp. The offset is looked up twice because the first guess
-      // can land on the other side of a daylight saving change.
-      function localToTimestamp(localTime, zone) {
-        const asIfUtc = Date.parse(localTime + ":00Z");
-        const guess = asIfUtc - zoneOffset(zone, asIfUtc);
-        return asIfUtc - zoneOffset(zone, guess);
+      // The current time in UTC as iCalendar writes it, like 20300501T143000Z.
+      function formatNow() {
+        return Temporal.Now.instant().toString({ smallestUnit: "second" }).replace(/[-:]/g, "");
       }
 
-      // A time as iCalendar writes it without a zone, like 20300501T143000.
-      // The input is a timestamp that has already been shifted into local time.
-      function formatLocal(shiftedTimestamp) {
-        return new Date(shiftedTimestamp).toISOString().slice(0, 19).replace(/[-:]/g, "");
-      }
-
-      function formatUtc(timestamp) {
-        return new Date(timestamp).toISOString().replace(/[-:]|\.\d{3}/g, "");
-      }
-
-      // An offset as iCalendar writes it, like -0500 or +0530.
-      function formatOffset(milliseconds) {
-        const totalMinutes = Math.round(milliseconds / 60000);
-        const sign = totalMinutes < 0 ? "-" : "+";
-        const hours = String(Math.floor(Math.abs(totalMinutes) / 60)).padStart(2, "0");
-        const minutes = String(Math.abs(totalMinutes) % 60).padStart(2, "0");
-        return `${sign}${hours}${minutes}`;
+      // The offset from UTC as iCalendar writes it, like -0500 or +0530.
+      function formatOffset(zonedTime) {
+        return zonedTime.offset.replaceAll(":", "");
       }
 
       // Builds a VTIMEZONE listing every offset change in a zone from a
-      // year before the first moment to a year after the last, so the
+      // year before the first time to a year after the last, so the
       // calendar doesn't need its own copy of the zone's rules.
-      function buildTimezone(zone, firstTimestamp, lastTimestamp) {
-        const minute = 60 * 1000;
-        const day = 24 * 60 * minute;
-        const scanStart = firstTimestamp - 366 * day;
-        const scanEnd = lastTimestamp + 366 * day;
-
-        const startOffset = zoneOffset(zone, scanStart);
+      function buildTimezone(firstTime, lastTime) {
+        const scanEnd = lastTime.add({ years: 1 });
+        let previous = firstTime.subtract({ years: 1 });
         const lines = [
           "BEGIN:VTIMEZONE",
-          `TZID:${zone}`,
+          `TZID:${firstTime.timeZoneId}`,
           "BEGIN:STANDARD",
           "DTSTART:19700101T000000",
-          `TZOFFSETFROM:${formatOffset(startOffset)}`,
-          `TZOFFSETTO:${formatOffset(startOffset)}`,
+          `TZOFFSETFROM:${formatOffset(previous)}`,
+          `TZOFFSETTO:${formatOffset(previous)}`,
           "END:STANDARD",
         ];
 
-        let previousTimestamp = scanStart;
-        let previousOffset = startOffset;
-        for (let timestamp = scanStart + day; timestamp <= scanEnd + day; timestamp += day) {
-          const offset = zoneOffset(zone, timestamp);
-          if (offset === previousOffset) {
-            previousTimestamp = timestamp;
-            continue;
+        while (true) {
+          // The first moment of the next offset, or null if it never changes.
+          const change = previous.getTimeZoneTransition("next");
+          if (change === null || Temporal.ZonedDateTime.compare(change, scanEnd) > 0) {
+            break;
           }
 
-          // Narrow the change down to the minute it happens.
-          let before = previousTimestamp;
-          let after = timestamp;
-          while (after - before > minute) {
-            const middle = before + Math.max(minute, Math.floor((after - before) / 2 / minute) * minute);
-            if (zoneOffset(zone, middle) === previousOffset) {
-              before = middle;
-            } else {
-              after = middle;
-            }
-          }
-
-          const kind = offset > previousOffset ? "DAYLIGHT" : "STANDARD";
+          const kind = change.offsetNanoseconds > previous.offsetNanoseconds ? "DAYLIGHT" : "STANDARD";
           lines.push(
             `BEGIN:${kind}`,
-            `DTSTART:${formatLocal(after + previousOffset)}`,
-            `TZOFFSETFROM:${formatOffset(previousOffset)}`,
-            `TZOFFSETTO:${formatOffset(offset)}`,
+            // A change's start is written in the local time before it.
+            `DTSTART:${formatLocal(change.withTimeZone(previous.offset))}`,
+            `TZOFFSETFROM:${formatOffset(previous)}`,
+            `TZOFFSETTO:${formatOffset(change)}`,
             `END:${kind}`,
           );
-          previousTimestamp = timestamp;
-          previousOffset = offset;
+          previous = change;
         }
 
         lines.push("END:VTIMEZONE");
         return lines;
       }
 
-      // Formats a length of time like "5 hr 30 min".
-      function formatDuration(milliseconds) {
-        const totalMinutes = Math.round(milliseconds / 60000);
-        const hours = Math.floor(totalMinutes / 60);
-        const minutes = totalMinutes % 60;
+      // Formats the time between two moments like "5 hr 30 min".
+      function formatDuration(start, end) {
+        const { hours, minutes } = start.until(end, { largestUnit: "hour" });
         const parts = [];
         if (hours > 0) {
           parts.push(`${hours} hr`);
@@ -643,20 +588,20 @@
           const block = flightElement.querySelector(`[data-end="${end}"]`);
           const code = codeFromField(block.querySelector(".code").value);
           const zone = block.querySelector(".zone").value.trim();
-          const time = block.querySelector(".time").value;
+          const time = toZonedTime(block.querySelector(".time").value, zone);
 
           if (!/^[A-Z]{3}$/.test(code)) {
             showError(`Flight ${number}: pick an airport from the list, or type its 3-letter code, like SFO.`);
             return null;
           }
-          if (!isValidZone(zone)) {
+          if (time === null) {
             showError(`Flight ${number}: time zones need to be names like America/Chicago.`);
             return null;
           }
-          flight[end] = { code, zone, time, timestamp: localToTimestamp(time, zone), airport: airports.get(code) };
+          flight[end] = { code, time, airport: airports.get(code) };
         }
 
-        if (flight.arrival.timestamp <= flight.departure.timestamp) {
+        if (Temporal.ZonedDateTime.compare(flight.arrival.time, flight.departure.time) <= 0) {
           showError(`Flight ${number} arrives before it departs. Check the times and time zones.`);
           return null;
         }
@@ -691,15 +636,15 @@
           `From: ${airportLabel(departure.code, departure.airport)}`,
           `To: ${airportLabel(arrival.code, arrival.airport)}`,
           "",
-          `Flight time: ${formatDuration(arrival.timestamp - departure.timestamp)}`,
+          `Flight time: ${formatDuration(departure.time, arrival.time)}`,
         );
 
         const lines = [
           "BEGIN:VEVENT",
           `UID:${randomId()}@flight-calendar`,
-          `DTSTAMP:${formatUtc(Date.now())}`,
-          `DTSTART;TZID=${departure.zone}:${formatLocal(Date.parse(departure.time + ":00Z"))}`,
-          `DTEND;TZID=${arrival.zone}:${formatLocal(Date.parse(arrival.time + ":00Z"))}`,
+          `DTSTAMP:${formatNow()}`,
+          `DTSTART;TZID=${departure.time.timeZoneId}:${formatLocal(departure.time)}`,
+          `DTEND;TZID=${arrival.time.timeZoneId}:${formatLocal(arrival.time)}`,
           `SUMMARY:${escapeText(title)}`,
           `LOCATION:${escapeText(airportLabel(departure.code, departure.airport))}`,
         ];
@@ -742,17 +687,21 @@
         // Each zone's definition covers the span of all times in that zone.
         const zoneRanges = new Map();
         for (const flight of flights) {
-          for (const end of [flight.departure, flight.arrival]) {
-            const range = zoneRanges.get(end.zone) ?? { first: end.timestamp, last: end.timestamp };
-            range.first = Math.min(range.first, end.timestamp);
-            range.last = Math.max(range.last, end.timestamp);
-            zoneRanges.set(end.zone, range);
+          for (const { time } of [flight.departure, flight.arrival]) {
+            const range = zoneRanges.get(time.timeZoneId) ?? { first: time, last: time };
+            if (Temporal.ZonedDateTime.compare(time, range.first) < 0) {
+              range.first = time;
+            }
+            if (Temporal.ZonedDateTime.compare(time, range.last) > 0) {
+              range.last = time;
+            }
+            zoneRanges.set(time.timeZoneId, range);
           }
         }
 
         const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//flight-calendar//EN", "CALSCALE:GREGORIAN"];
-        for (const [zone, range] of zoneRanges) {
-          lines.push(...buildTimezone(zone, range.first, range.last));
+        for (const range of zoneRanges.values()) {
+          lines.push(...buildTimezone(range.first, range.last));
         }
         for (const flight of flights) {
           lines.push(...buildEvent(flight, confirmation));
