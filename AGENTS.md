@@ -164,6 +164,8 @@ Keep it short and easy to scan:
   address, where it would reach the server and browser history.
 - `decode/`: JWT signatures aren't checked, on purpose. It takes a lot of
   code, and wrongly calling a forged token valid is worse than no answer.
+- `text/`: only reports facts the browser knows from Unicode. Don't add lists
+  of suspicious or named characters, which would never be complete.
 - `ip/`, `time/`, `when/`, `cron/`: the form is a plain GET, so the browser
   handles the address and history.
 - `ip/`: the special ranges rarely change, and an outdated list only affects
