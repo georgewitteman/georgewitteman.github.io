@@ -12,6 +12,7 @@
         max-width: 40rem;
         margin: 2rem auto;
         padding: 0 1rem;
+        overflow-wrap: anywhere;
       }
       /* Form controls default to a smaller font. Match the page instead,
          which also stops iOS Safari zooming in on focus (it zooms below 16px). */
@@ -68,6 +69,7 @@
         <button type="button" data-example="mailto:someone@example.com">Email link</button>
         <button type="button" data-example="See https://example.com/">Invalid: text around a link</button>
         <button type="button" data-example="hello">Invalid: not a link</button>
+        <button type="button" data-example="42">Invalid: a number</button>
       </p>
     </details>
 
@@ -138,7 +140,10 @@
           return !isListed && !hasPrefix;
         });
         if (keptParts.length < parts.length) {
-          cleaned.search = keptParts.join("&");
+          // Setting search drops a "?" from the start, and a parameter's name
+          // can start with one too, as in "/page??id=7".
+          const query = keptParts.join("&");
+          cleaned.search = query === "" ? "" : "?" + query;
         }
         return cleaned;
       }
@@ -338,11 +343,13 @@
       //   → https://www.google.com/search?q=example&tbs=qdr:w
       //   https://www.google.com/maps/place/Example+Cafe/@40.7,-74.0,17z
       //   → (unchanged)
+      //   https://news.google.com/search?q=example&hl=fr&gl=FR&ceid=FR%3Afr
+      //   → (unchanged)
       const GOOGLE_HOST = anyCountryDomain("google");
 
       function cleanGoogle(url) {
         if (GOOGLE_WORKSPACE_HOSTS.some((host) => isSite(url.hostname, host))) {
-          const cleaned = removeParams(url, ["usp", "ts"]);
+          const cleaned = removeParams(url, ["usp", "ts", "authuser"]);
           // Drop /u/<n>, which picks one of the signed-in accounts.
           // (?=\/|$) requires a "/" or the end after the number, without
           // removing it.
@@ -353,7 +360,9 @@
         if (!GOOGLE_HOST.test(url.hostname)) {
           return null;
         }
-        if (url.pathname !== "/search" || !url.searchParams.has("q")) {
+        // Other Google sites, like news.google.com, have searches of their own.
+        const isSearchHost = /^(?:www\.)?google\./.test(url.hostname);
+        if (!isSearchHost || url.pathname !== "/search" || !url.searchParams.has("q")) {
           return null;
         }
 
@@ -372,6 +381,8 @@
       //   → https://youtu.be/AbCdEfGhIjK?lc=UgxExampleCommentId
       //   https://youtu.be/AbCdEfGhIjK?si=abc123
       //   → https://youtu.be/AbCdEfGhIjK
+      //   https://youtu.be/watch?v=AbCdEfGhIjK
+      //   → (unchanged)
       //   https://music.youtube.com/watch?v=AbCdEfGhIjK&si=abc123&feature=share
       //   → https://music.youtube.com/watch?v=AbCdEfGhIjK
       //   https://www.youtube.com/@example/videos?feature=shared
@@ -382,7 +393,7 @@
       const YOUTUBE_VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
       function cleanYouTube(url) {
-        if (url.hostname === "youtu.be") {
+        if (url.hostname === "youtu.be" && YOUTUBE_VIDEO_ID.test(url.pathname.slice(1))) {
           return keepOnlyParams(url, ["t", "list", "lc"]);
         }
         if (!isSite(url.hostname, "youtube.com")) {
@@ -468,6 +479,8 @@
       //   → https://www.notion.so/0123456789abcdef0123456789abcdef?v=fedcba9876543210fedcba9876543210
       //   https://app.notion.com/p/Example-Page-0123456789abcdef0123456789abcdef?source=copy_link
       //   → https://app.notion.com/p/0123456789abcdef0123456789abcdef
+      //   https://www.notion.so/profile/example/settings/0123456789abcdef0123456789abcdef
+      //   → (unchanged)
       const NOTION_PAGE_ID = /(?:^|-)([0-9a-f]{32})$/i;
 
       function cleanNotion(url) {
@@ -482,8 +495,15 @@
           return cleaned;
         }
 
+        // Pages have at most a workspace name before them. Longer paths, like
+        // settings, can end in an ID that isn't a page's.
+        const segments = url.pathname.replace(/^\/p\//, "/").split("/").filter(Boolean);
+        if (segments.length === 0 || segments.length > 2) {
+          return cleaned;
+        }
+
         // The ID is the last path segment, or the end of it after the title.
-        const lastSegment = url.pathname.split("/").pop();
+        const lastSegment = segments[segments.length - 1];
         const match = lastSegment.match(NOTION_PAGE_ID);
         if (match === null) {
           return cleaned;
@@ -547,7 +567,11 @@
       //   → https://www.reddit.com/r/example/comments/abc123/
       //   https://www.reddit.com/r/example/comments/abc123/example_post_title/def456/?share_id=xyz
       //   → https://www.reddit.com/r/example/comments/abc123/example_post_title/def456/
-      const REDDIT_POST_PATH = /^(\/r\/[^/]+\/comments\/[a-z0-9]+)\/[^/]+\/?$/i;
+      //   https://www.reddit.com/r/example/comments/abc123/.rss
+      //   → (unchanged)
+      //
+      // The title can't have a ".", since that's a feed like .rss.
+      const REDDIT_POST_PATH = /^(\/r\/[^/]+\/comments\/[a-z0-9]+)\/[^/.]+\/?$/i;
 
       function cleanReddit(url) {
         if (!isSite(url.hostname, "reddit.com")) {
@@ -633,6 +657,10 @@
       // so links with no site rule only lose tracking:
       //   https://example.com/article?id=7&utm_source=newsletter&fbclid=abc
       //   → https://example.com/article?id=7
+      //   https://example.com/UnsubscribePage.html?mkt_unsubscribe=1&mkt_tok=abc
+      //   → (unchanged)
+      //   https://example.com/page??id=7&utm_source=newsletter
+      //   → https://example.com/page??id=7
       function cleanUrl(url) {
         let cleaned = url;
         for (const rule of SITE_RULES) {
@@ -642,7 +670,11 @@
             break;
           }
         }
-        return removeParams(cleaned, TRACKING_PARAMS, TRACKING_PREFIXES);
+
+        // Marketo's unsubscribe pages and web copies of emails need its token.
+        const needsMarketoToken = /unsubscribe|emailWebview/i.test(url.href);
+        const names = TRACKING_PARAMS.filter((name) => name !== "mkt_tok" || !needsMarketoToken);
+        return removeParams(cleaned, names, TRACKING_PREFIXES);
       }
 
       // Short links redirect to the real address, which can only be found by
@@ -706,6 +738,11 @@
         const looksLikeHost =
           url.hostname.includes(".") || url.port !== "" || url.hostname === "localhost";
         if (!looksLikeHost || url.username !== "") {
+          return null;
+        }
+
+        // Browsers read plain numbers as IPv4 addresses, like 42 as 0.0.0.42.
+        if (/^[\d.]+$/.test(url.hostname) && !trimmed.startsWith(url.hostname)) {
           return null;
         }
         return url;
