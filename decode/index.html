@@ -123,9 +123,12 @@
 
         let header;
         let payload;
+        let headerFields;
         let claims;
         try {
-          header = formatJson(bytesToText(decodeBase64(match[1])));
+          const headerText = bytesToText(decodeBase64(match[1]));
+          header = formatJson(headerText);
+          headerFields = JSON.parse(headerText);
           const payloadText = bytesToText(decodeBase64(match[2]));
           payload = formatJson(payloadText);
           claims = JSON.parse(payloadText);
@@ -133,8 +136,9 @@
           return false;
         }
 
-        // null, numbers, and strings are valid JSON too, but not a JWT.
-        if (claims === null || typeof claims !== "object") {
+        // null, numbers, and strings are valid JSON too, but not a JWT. Bytes
+        // that aren't text also end up as null.
+        if ([headerFields, claims].some((value) => value === null || typeof value !== "object")) {
           return false;
         }
 
