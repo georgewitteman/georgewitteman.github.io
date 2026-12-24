@@ -137,7 +137,9 @@
     <datalist id="airlines"></datalist>
     <datalist id="zones"></datalist>
 
-    <!-- The max on the times stops browsers accepting years over four digits. -->
+    <!-- The max on the times stops browsers accepting years over four digits. The
+         time zones aren't "required", because a browser can't point to a missing
+         one while it's hidden, and would do nothing. The script checks them. -->
     <template id="flight-template">
       <fieldset class="flight">
         <legend class="flight-title"></legend>
@@ -147,15 +149,15 @@
         <div class="airport" data-end="departure">
           <label>From (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search by name or code"></label>
           <p class="airport-note muted" role="status" hidden></p>
-          <label>Departs (local time) <input class="time" type="datetime-local" max="9999-12-31T23:59" required></label>
-          <label>Time zone <input class="zone" required autocapitalize="words" list="zones" autocomplete="off" autocorrect="off" spellcheck="false"></label>
+          <label>Departs (local time) <input class="time" type="datetime-local" max="9999-12-31T23:59" autocomplete="off" required></label>
+          <label>Time zone <input class="zone" autocapitalize="words" list="zones" autocomplete="off" autocorrect="off" spellcheck="false"></label>
         </div>
 
         <div class="airport" data-end="arrival">
           <label>To (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search by name or code"></label>
           <p class="airport-note muted" role="status" hidden></p>
-          <label>Arrives (local time) <input class="time" type="datetime-local" max="9999-12-31T23:59" required></label>
-          <label>Time zone <input class="zone" required autocapitalize="words" list="zones" autocomplete="off" autocorrect="off" spellcheck="false"></label>
+          <label>Arrives (local time) <input class="time" type="datetime-local" max="9999-12-31T23:59" autocomplete="off" required></label>
+          <label>Time zone <input class="zone" autocapitalize="words" list="zones" autocomplete="off" autocorrect="off" spellcheck="false"></label>
         </div>
 
         <button class="remove" type="button">Remove flight</button>
@@ -248,7 +250,7 @@
       // known (or the list didn't load), so it can be entered by hand. An
       // unknown airport is only reported when asked, so searching by name
       // doesn't show it while typing.
-      function updateAirport(airportBlock, fillZone, reportMissing) {
+      function updateAirport(airportBlock, airportChanged, reportMissing) {
         const code = codeFromField(airportBlock.querySelector(".code").value);
         const zoneInput = airportBlock.querySelector(".zone");
         const zoneLabel = zoneInput.closest("label");
@@ -257,24 +259,21 @@
         note.textContent = "";
 
         if (airport) {
-          if (fillZone || zoneInput.value === "") {
-            zoneInput.value = airport.zone;
-          }
+          zoneInput.value = airport.zone;
           zoneLabel.hidden = true;
-        } else if (airports.size === 0) {
-          // A zone left over from a previous airport would be wrong. An empty
-          // one is filled in once the list loads.
-          if (fillZone) {
-            zoneInput.value = "";
-          }
+          note.hidden = true;
+          return;
+        }
+
+        // A zone left over from a previous airport would be wrong.
+        if (airportChanged) {
+          zoneInput.value = "";
+        }
+        if (airports.size === 0) {
           zoneLabel.hidden = false;
         } else if (code === "") {
           zoneLabel.hidden = true;
         } else if (reportMissing) {
-          // A zone left over from a previous airport would be wrong.
-          if (fillZone) {
-            zoneInput.value = "";
-          }
           zoneLabel.hidden = false;
           note.textContent = "Not in the airport list. Enter its 3-letter code and time zone yourself.";
         }
@@ -432,9 +431,10 @@
         }
       }
 
-      // Saves the form, and hides the last file made since it's out of date.
+      // Saves the form, and hides the last file or error since it's out of date.
       function formChanged() {
         output.hidden = true;
+        errorMessage.hidden = true;
         saveDraft();
       }
 
@@ -500,7 +500,6 @@
             toZone: flight.toZone,
           })),
         });
-        errorMessage.hidden = true;
         formChanged();
       }
 
@@ -853,6 +852,14 @@
 
       restoreDraft();
       loadData();
+
+      // Safari can empty the form when Back returns to this page, because it
+      // shows the old page again instead of loading it. Load it properly.
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) {
+          location.reload();
+        }
+      });
     </script>
   </body>
 </html>
