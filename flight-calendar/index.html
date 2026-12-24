@@ -118,6 +118,7 @@
     <datalist id="airlines"></datalist>
     <datalist id="zones"></datalist>
 
+    <!-- The max on the times stops browsers accepting years over four digits. -->
     <template id="flight-template">
       <fieldset class="flight">
         <legend class="flight-title"></legend>
@@ -127,14 +128,14 @@
         <div class="airport" data-end="departure">
           <label>From (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
           <p class="airport-note muted" hidden></p>
-          <label>Departs (local time) <input class="time" type="datetime-local" required></label>
+          <label>Departs (local time) <input class="time" type="datetime-local" max="9999-12-31T23:59" required></label>
           <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>
         </div>
 
         <div class="airport" data-end="arrival">
           <label>To (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
           <p class="airport-note muted" hidden></p>
-          <label>Arrives (local time) <input class="time" type="datetime-local" required></label>
+          <label>Arrives (local time) <input class="time" type="datetime-local" max="9999-12-31T23:59" required></label>
           <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>
         </div>
 
