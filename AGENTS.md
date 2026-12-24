@@ -117,10 +117,11 @@ Keep it short and easy to scan:
   the site root by themselves, so pages don't link to it. Only the home page
   links the iOS icon, since that's the page that gets bookmarked.
 - External services, each of which must fail gracefully: `icanhazip.com`
-  and `cloudflare-dns.com` (iCloud page), the DNS page's example DoH
-  servers (default `cloudflare-dns.com`), and `mask-api.icloud.com` (ranges
-  workflow). The DNS and IP pages' WHOIS links (`bgp.he.net`) and the flight
-  page's status link (a Google search) are only links, never fetched.
+  (iCloud and IP pages), `cloudflare-dns.com` (iCloud page), the DNS page's
+  example DoH servers (default `cloudflare-dns.com`), and
+  `mask-api.icloud.com` (ranges workflow). The DNS and IP pages' WHOIS links
+  (`bgp.he.net`) and the flight page's status link (a Google search) are only
+  links, never fetched.
 - `flight-calendar/airports.json`: a one-time snapshot of `mwgg/Airports`
   (MIT, notice in `NOTICE.txt`), never refreshed. `airlines.json` is a short
   handwritten list of major airlines. Both are only suggestions: the page

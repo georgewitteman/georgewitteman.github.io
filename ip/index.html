@@ -68,6 +68,12 @@
       <a href="?ip=2001:db8:1234:5678::1/48">IPv6</a>
     </p>
 
+    <p><button id="find-my-ips" type="button">Find my IP addresses</button></p>
+    <div id="my-ips" role="status" hidden>
+      <p>IPv4: <span id="my-ipv4"></span></p>
+      <p>IPv6: <span id="my-ipv6"></span></p>
+    </div>
+
     <div id="results"></div>
 
     <script>
@@ -326,6 +332,34 @@
         addRow(list, "Reverse DNS name", reverseName(version, value));
         showBinary(list, input);
       }
+
+      // ipv4.icanhazip.com only answers over IPv4, and ipv6.icanhazip.com only
+      // over IPv6, each with the visitor's address as plain text. A failure
+      // can mean the network lacks that version or that the service is down.
+      async function findMyIp(version, parse) {
+        const element = document.getElementById(`my-ipv${version}`);
+        element.textContent = "looking up...";
+
+        let address;
+        try {
+          const response = await fetch(`https://ipv${version}.icanhazip.com`);
+          address = (await response.text()).trim();
+        } catch {
+          address = "";
+        }
+        if (parse(address) === null) {
+          element.textContent = "not found";
+          return;
+        }
+        element.textContent = "";
+        addLink(element, address, `?ip=${encodeURIComponent(address)}`);
+      }
+
+      document.getElementById("find-my-ips").addEventListener("click", () => {
+        document.getElementById("my-ips").hidden = false;
+        findMyIp(4, parseIpv4);
+        findMyIp(6, parseIpv6);
+      });
 
       const text = (new URLSearchParams(location.search).get("ip") ?? "").trim();
       const ipInput = document.getElementById("ip");
