@@ -48,6 +48,13 @@
       .warning {
         color: light-dark(#a35200, orange);
       }
+      /* Safari only shows the arrow that opens the suggestions if the field
+         keeps the browser's own look. */
+      input[list] {
+        border: revert;
+        border-radius: revert;
+        background: revert;
+      }
       dt {
         opacity: 0.7;
       }
