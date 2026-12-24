@@ -242,6 +242,11 @@
           }
           zoneLabel.hidden = true;
         } else if (airports.size === 0) {
+          // A zone left over from a previous airport would be wrong. An empty
+          // one is filled in once the list loads.
+          if (fillZone) {
+            zoneInput.value = "";
+          }
           zoneLabel.hidden = false;
         } else if (code === "") {
           zoneLabel.hidden = true;
