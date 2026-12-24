@@ -328,7 +328,6 @@
 
         flightsContainer.append(flight);
         renumberFlights();
-        formChanged();
       }
 
       // The form is kept in this browser's local storage, so switching to
@@ -383,6 +382,7 @@
         }
         const oldestAllowed = Temporal.Now.instant().subtract(draftMaxAge).epochMilliseconds;
         if (!draft || !Array.isArray(draft.flights) || draft.flights.length === 0 || draft.savedAt < oldestAllowed) {
+          clearDraft();
           addFlight("", "", "", "");
           return;
         }
@@ -426,6 +426,7 @@
         flightsContainer.replaceChildren();
         document.getElementById("confirmation").value = "";
         errorMessage.hidden = true;
+        output.hidden = true;
         addFlight("", "", "", "");
       });
 
@@ -451,12 +452,14 @@
       document.getElementById("add-flight").addEventListener("click", () => {
         const { airline, lastTo, lastArrival } = tripEnds();
         addFlight(airline, lastTo, "", lastArrival);
+        formChanged();
         focusNewFlight();
       });
 
       document.getElementById("add-return").addEventListener("click", () => {
         const { airline, firstFrom, lastTo, lastArrival } = tripEnds();
         addFlight(airline, lastTo, firstFrom, lastArrival);
+        formChanged();
         focusNewFlight();
       });
 
