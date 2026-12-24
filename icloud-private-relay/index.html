@@ -12,25 +12,60 @@
         max-width: 40rem;
         margin: 2rem auto;
         padding: 0 1rem;
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word;
       }
-      /* Form controls default to a smaller font. Match the page instead,
-         which also stops iOS Safari zooming in on focus (it zooms below 16px). */
+      /* Browsers draw form controls differently, so give them all one look.
+         Their default font is also smaller, and iOS Safari zooms in on
+         focusing anything below 16px. */
       input,
+      select,
+      textarea,
       button {
+        box-sizing: border-box;
+        min-height: 2.75rem;
+        padding: 0.25rem 0.5rem;
+        border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+        border-radius: 0.25rem;
+        background: Canvas;
+        color: inherit;
         font: inherit;
+      }
+      input,
+      textarea {
+        width: 100%;
+      }
+      button {
+        margin: 0.125rem 0;
+        padding-inline: 0.75rem;
+        background: color-mix(in srgb, currentColor 7%, Canvas);
+      }
+      .muted {
+        opacity: 0.7;
+      }
+      .problem {
+        color: light-dark(firebrick, lightcoral);
+      }
+      .warning {
+        color: light-dark(#a35200, orange);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .row input {
+        flex: 1;
+        min-width: 0;
+      }
+      code {
+        font-family: ui-monospace, monospace;
+        font-size: 0.875rem;
       }
       .result {
         font-weight: bold;
       }
       .yes {
         color: light-dark(green, lightgreen);
-      }
-      .err {
-        color: light-dark(firebrick, lightcoral);
-      }
-      .muted {
-        opacity: 0.7;
       }
     </style>
   </head>
@@ -52,7 +87,7 @@
 
     <section id="manual">
       <h2>Check another IP</h2>
-      <form id="manual-form">
+      <form id="manual-form" class="row">
         <input id="manual-ip" aria-label="IP address" placeholder="e.g. 172.224.224.1" inputmode="url" enterkeyhint="go" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
         <button>Check</button>
       </form>
@@ -78,7 +113,7 @@
       <p><a id="details-manual" hidden>Details</a></p>
     </section>
 
-    <p><small id="meta"></small></p>
+    <p id="meta" class="muted"></p>
 
     <script>
       const BITS = { 4: 32, 6: 128 };
@@ -461,7 +496,7 @@
         }
 
         if (match === null) {
-          showResult(section, "no", `No. ${address} is not in the iCloud Private Relay list.`);
+          showResult(section, "", `No. ${address} is not in the iCloud Private Relay list.`);
           return;
         }
 
@@ -547,7 +582,7 @@
         } catch {
           ipElement.textContent = "unknown";
           hostElement.textContent = "unknown";
-          showResult(section, "none", missingMessage);
+          showResult(section, "", missingMessage);
           return;
         }
 

@@ -12,29 +12,51 @@
         max-width: 40rem;
         margin: 2rem auto;
         padding: 0 1rem;
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word;
       }
-      /* Form controls default to a smaller font. Match the page instead,
-         which also stops iOS Safari zooming in on focus (it zooms below 16px). */
+      /* Browsers draw form controls differently, so give them all one look.
+         Their default font is also smaller, and iOS Safari zooms in on
+         focusing anything below 16px. */
+      input,
+      select,
       textarea,
       button {
+        box-sizing: border-box;
+        min-height: 2.75rem;
+        padding: 0.25rem 0.5rem;
+        border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+        border-radius: 0.25rem;
+        background: Canvas;
+        color: inherit;
         font: inherit;
       }
+      input,
       textarea {
-        box-sizing: border-box;
         width: 100%;
-        padding: 0.5rem;
-        resize: vertical;
       }
-      .result {
-        padding: 0.75rem;
-        border-radius: 0.5rem;
-        background: color-mix(in srgb, currentColor 7%, transparent);
-        font-family: ui-monospace, monospace;
-        overflow-wrap: anywhere;
+      button {
+        margin: 0.125rem 0;
+        padding-inline: 0.75rem;
+        background: color-mix(in srgb, currentColor 7%, Canvas);
       }
       .muted {
         opacity: 0.7;
+      }
+      .problem {
+        color: light-dark(firebrick, lightcoral);
+      }
+      .warning {
+        color: light-dark(#a35200, orange);
+      }
+      code {
+        font-family: ui-monospace, monospace;
+        font-size: 0.875rem;
+      }
+      .result {
+        padding: 0.75rem;
+        border-radius: 0.25rem;
+        background: color-mix(in srgb, currentColor 7%, transparent);
+        font-family: ui-monospace, monospace;
       }
     </style>
   </head>

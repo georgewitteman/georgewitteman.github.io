@@ -12,32 +12,48 @@
         max-width: 40rem;
         margin: 2rem auto;
         padding: 0 1rem;
+        overflow-wrap: break-word;
       }
-      /* Form controls default to a smaller font. Match the page instead,
-         which also stops iOS Safari zooming in on focus (it zooms below 16px). */
+      /* Browsers draw form controls differently, so give them all one look.
+         Their default font is also smaller, and iOS Safari zooms in on
+         focusing anything below 16px. */
       input,
+      select,
+      textarea,
       button {
-        font: inherit;
-      }
-      input {
         box-sizing: border-box;
-        display: block;
-        width: 100%;
+        min-height: 2.75rem;
         padding: 0.25rem 0.5rem;
         border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
         border-radius: 0.25rem;
+        background: Canvas;
+        color: inherit;
+        font: inherit;
       }
-      /* iOS Safari draws date inputs as a gray, centered pill in the accent
-         color, with the text at the top. Make them look like the other
-         inputs. */
+      input,
+      textarea {
+        width: 100%;
+      }
+      button {
+        margin: 0.125rem 0;
+        padding-inline: 0.75rem;
+        background: color-mix(in srgb, currentColor 7%, Canvas);
+      }
+      .muted {
+        opacity: 0.7;
+      }
+      .problem {
+        color: light-dark(firebrick, lightcoral);
+      }
+      .warning {
+        color: light-dark(#a35200, orange);
+      }
+      /* iOS Safari draws date inputs as a centered pill, with the text at the
+         top. Make them look like the other inputs. */
       input[type="datetime-local"] {
         appearance: none;
         min-width: 0;
-        max-width: 100%;
         padding-block: 0.45rem;
-        background-color: Canvas;
-        color: inherit;
-        line-height: 1.5;
         text-align: start;
       }
       input[type="datetime-local"]::-webkit-date-and-time-value {
@@ -49,16 +65,6 @@
       }
       dd {
         margin: 0 0 0.75rem;
-        overflow-wrap: anywhere;
-      }
-      .problem {
-        color: light-dark(firebrick, lightcoral);
-      }
-      .muted {
-        opacity: 0.7;
-      }
-      .warning {
-        color: light-dark(#a35200, orange);
       }
     </style>
   </head>

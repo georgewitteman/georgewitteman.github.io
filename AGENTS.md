@@ -34,7 +34,9 @@ it sits unmaintained. Every change should be judged against that.
   defense against script injection, so headers or CSP aren't needed.
 - **Keep it minimal.** Small diffs, few files, no abstractions or features
   nobody asked for. Use relative links so the site works under any path.
-  Keep styling minimal too: browser defaults plus a few lines of CSS.
+- **Every tool looks the same.** Each tool's CSS starts with the same rules, up
+  to `.warning`. Change them in every tool at once, and put anything only one
+  tool needs after them.
 - **Dark mode comes from the browser.** Each page has the `color-scheme`
   meta tag. Only colors the page sets itself need `light-dark()`.
 - **Errors are red and warnings are orange.** A warning is for when the page

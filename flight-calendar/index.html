@@ -12,63 +12,70 @@
         max-width: 40rem;
         margin: 2rem auto;
         padding: 0 1rem;
+        overflow-wrap: break-word;
       }
-      /* Form controls default to a smaller font. Match the page instead,
-         which also stops iOS Safari zooming in on focus (it zooms below 16px). */
+      /* Browsers draw form controls differently, so give them all one look.
+         Their default font is also smaller, and iOS Safari zooms in on
+         focusing anything below 16px. */
       input,
+      select,
+      textarea,
       button {
-        font: inherit;
-      }
-      /* Full-width controls with roomy touch targets for phones. */
-      input {
-        display: block;
         box-sizing: border-box;
-        width: 100%;
         min-height: 2.75rem;
-        margin-top: 0.25rem;
         padding: 0.25rem 0.5rem;
         border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
         border-radius: 0.25rem;
-        /* Long airport names are cut off with an ellipsis instead. */
-        text-overflow: ellipsis;
+        background: Canvas;
+        color: inherit;
+        font: inherit;
       }
-      /* iOS Safari draws date inputs as a gray, centered pill in the accent
-         color, with the text at the top. Make them look like the other
-         inputs. */
+      input,
+      textarea {
+        width: 100%;
+      }
+      button {
+        margin: 0.125rem 0;
+        padding-inline: 0.75rem;
+        background: color-mix(in srgb, currentColor 7%, Canvas);
+      }
+      .muted {
+        opacity: 0.7;
+      }
+      .problem {
+        color: light-dark(firebrick, lightcoral);
+      }
+      .warning {
+        color: light-dark(#a35200, orange);
+      }
+      code {
+        font-family: ui-monospace, monospace;
+        font-size: 0.875rem;
+      }
+      /* iOS Safari draws date inputs as a centered pill, with the text at the
+         top. Make them look like the other inputs. */
       input[type="datetime-local"] {
         appearance: none;
         min-width: 0;
-        max-width: 100%;
         padding-block: 0.45rem;
-        background-color: Canvas;
-        color: inherit;
-        line-height: 1.5;
         text-align: start;
       }
       input[type="datetime-local"]::-webkit-date-and-time-value {
         min-height: 1.5em;
         text-align: start;
       }
-      button {
-        min-height: 2.75rem;
-        padding: 0.25rem 0.75rem;
+      fieldset {
+        margin-bottom: 1rem;
+        border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+        border-radius: 0.25rem;
       }
       label {
         display: block;
-        margin: 0.75rem 0;
+        margin: 1rem 0;
       }
-      /* The display above would otherwise override the hidden attribute. */
-      label[hidden] {
-        display: none;
-      }
-      fieldset {
-        margin-bottom: 1rem;
-      }
-      .airport-note {
-        margin: 0.25rem 0 1rem;
-      }
-      .muted {
-        opacity: 0.7;
+      /* Long airport names are cut off with an ellipsis. */
+      input {
+        text-overflow: ellipsis;
       }
     </style>
   </head>
