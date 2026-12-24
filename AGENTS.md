@@ -74,22 +74,32 @@ Optimize for readability over brevity.
 - Use descriptive names (`address`, `prefixLength`), not `s`, `p`, `n`.
   `i` is fine for a plain index loop.
 - Prefer early returns and `async`/`await` over nesting and `.then` chains.
-- Put each comment on its own lines above the code it explains, and
-  leave a blank line between unrelated blocks.
-- No doc comments at the top of files. Why a file exists goes in the
-  commit that adds it.
-- Explain syntax and APIs a reader might look up, like a regex, `??=`, or
-  `Intl.DisplayNames`, and name the one you mean. For dense notation,
-  explain the notation rather than each value. Skip the obvious, and keep
-  comments as short as clarity allows.
-- Avoid comments that go stale: references to other files or how other
-  code works, history, dates, versions, and measurements. Explaining why a
-  value was chosen is fine, even if it names something else.
+- Leave a blank line between unrelated blocks.
 - HTML: two-space indent, `<head>` and `<body>` indented inside `<html>`,
   no self-closing slash on void elements (`<meta>`, not `<meta />`), and
   every form control has a label (`aria-label` is fine).
 - Workflows: no third-party actions (not even `actions/checkout`), just
   shell commands, so there's no action version to keep updated.
+
+## Comments
+
+Write for someone returning after years away. The test for each comment:
+would a reader be confused, or break something, without it?
+
+- Say why, when the code can't: a reason, a gotcha, or why the obvious
+  approach would be wrong. Try a clearer name first.
+- Explain dense syntax and rarely used APIs in plain words, with a small
+  example if it helps. Explain the notation rather than each value.
+- When code follows a published standard, name the document and section.
+- In a longer script, put a line above each main step.
+- Only describe the code directly below. Leave out what goes stale: other
+  files or code, history, dates, versions, measurements, and values the
+  code already shows.
+- When changing code, reread its comments and fix or delete them in the same
+  commit. Run any example shown in a comment.
+- Put each comment on its own lines above the code, as short as clarity
+  allows. None at the top of files: why a file exists goes in the commit
+  that adds it.
 
 ## Keeping this file current
 
