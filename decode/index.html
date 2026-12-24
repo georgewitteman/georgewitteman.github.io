@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Decoder</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        max-width: 40rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      textarea {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 0.25rem 0.5rem;
+        /* Form controls default to a smaller font. Match the page instead,
+           which also stops iOS Safari zooming in on focus (it zooms below 16px). */
+        font: inherit;
+      }
+      dt {
+        opacity: 0.7;
+      }
+      dd {
+        margin: 0 0 0.75rem;
+      }
+      /* Keeps line breaks and indentation, but still wraps long lines. */
+      pre {
+        font-family: ui-monospace, monospace;
+        font-size: 0.875rem;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <p><a href="../">&larr; Home</a></p>
+    <h1>Decoder</h1>
+    <p>Paste a JWT, Base64, URL-encoded text, or a UUID to see what's inside. It never leaves this page.</p>
+    <textarea id="input" rows="5" aria-label="Text to decode" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" autofocus></textarea>
+    <p id="message" role="status"></p>
+    <div id="results"></div>
+
+    <script>
+      const message = document.getElementById("message");
+      const results = document.getElementById("results");
+
+      function addElement(parent, tag, text = "") {
+        const child = document.createElement(tag);
+        child.textContent = text;
+        parent.append(child);
+        return child;
+      }
+
+      // Adds a labeled time to a list, linked to more details about it.
+      function addTime(list, label, instant) {
+        addElement(list, "dt", label);
+        const link = addElement(addElement(list, "dd"), "a");
+        link.textContent = instant.toZonedDateTimeISO(Temporal.Now.timeZoneId()).toLocaleString(undefined, { dateStyle: "full", timeStyle: "long" });
+        link.href = `../time/?t=${instant.epochMilliseconds}`;
+      }
+
+      // Returns the bytes, or null if the text isn't Base64. Accepts both
+      // alphabets in RFC 4648: section 4 uses + and /, and section 5, made for
+      // links, uses - and _ instead.
+      function decodeBase64(text) {
+        try {
+          // atob returns a string with one character for each byte.
+          const byteString = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
+          return Uint8Array.from(byteString, (character) => character.charCodeAt(0));
+        } catch {
+          return null;
+        }
+      }
+
+      // Returns the bytes as text, or null if they aren't readable text.
+      function bytesToText(bytes) {
+        let text;
+        try {
+          // "fatal" makes bytes that aren't UTF-8 an error, instead of
+          // replacing them with a placeholder character.
+          text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        } catch {
+          return null;
+        }
+
+        // Control characters other than tabs and line breaks mean it's binary
+        // data that happens to be valid UTF-8. [^\P{Cc}\t\n\r] is a double
+        // negative: any control character (Cc) except those three.
+        if (/[^\P{Cc}\t\n\r]/u.test(text)) {
+          return null;
+        }
+        return text;
+      }
+
+      // Indents JSON, unless reading and rewriting it would change it. For
+      // example, JavaScript would round 12345678901234567890.
+      function formatJson(text) {
+        const value = JSON.parse(text);
+        if (JSON.stringify(value) !== text) {
+          return text;
+        }
+        return JSON.stringify(value, null, 2);
+      }
+
+      // The claims that hold a time, from RFC 7519 section 4.1.
+      const JWT_TIMES = [
+        { claim: "iat", label: "Issued" },
+        { claim: "nbf", label: "Not valid before" },
+        { claim: "exp", label: "Expires" },
+      ];
+
+      // A JWT is a header, a payload, and a signature, joined by dots. The
+      // first two are JSON in Base64. An unsigned one ends with a dot.
+      function showJwt(text) {
+        const match = text.match(/^([\w-]+)\.([\w-]+)\.[\w-]*$/);
+        if (match === null) {
+          return false;
+        }
+
+        let header;
+        let payload;
+        let claims;
+        try {
+          header = formatJson(bytesToText(decodeBase64(match[1])));
+          const payloadText = bytesToText(decodeBase64(match[2]));
+          payload = formatJson(payloadText);
+          claims = JSON.parse(payloadText);
+        } catch {
+          return false;
+        }
+
+        // null, numbers, and strings are valid JSON too, but not a JWT.
+        if (claims === null || typeof claims !== "object") {
+          return false;
+        }
+
+        addElement(results, "h2", "JWT");
+        addElement(results, "p", "The signature isn't checked, so this could be forged.");
+
+        const times = addElement(results, "dl");
+        for (const { claim, label } of JWT_TIMES) {
+          if (typeof claims[claim] !== "number") {
+            continue;
+          }
+          let instant;
+          try {
+            // Claims are in seconds, and may have a fraction.
+            instant = Temporal.Instant.fromEpochMilliseconds(Math.round(claims[claim] * 1000));
+          } catch {
+            // Too far away to be a real time. It's still in the payload below.
+            continue;
+          }
+          const isPast = Temporal.Instant.compare(instant, Temporal.Now.instant()) < 0;
+          addTime(times, claim === "exp" && isPast ? "Expired" : label, instant);
+        }
+
+        addElement(results, "h3", "Header");
+        addElement(results, "pre", header);
+        addElement(results, "h3", "Payload");
+        addElement(results, "pre", payload);
+        return true;
+      }
+
+      // From RFC 9562, section 4.2.
+      const UUID_VERSIONS = {
+        1: "time and device",
+        2: "DCE security",
+        3: "MD5 hash of a name",
+        4: "random",
+        5: "SHA-1 hash of a name",
+        6: "time and device, sortable",
+        7: "time and random, sortable",
+        8: "custom",
+      };
+
+      // Returns the time inside a UUID, or null if its version has none or
+      // isn't handled. The layouts are in RFC 9562, section 5.
+      function uuidTime(uuid, version) {
+        const [first, second, third] = uuid.split("-");
+
+        if (version === "7") {
+          // The first 48 bits are Unix milliseconds.
+          return Temporal.Instant.fromEpochMilliseconds(parseInt(first + second, 16));
+        }
+
+        if (version === "1") {
+          // The time is split into three parts, smallest first, with the
+          // version in front of the last. It counts steps of 100 nanoseconds
+          // from the start of the Gregorian calendar.
+          const steps = BigInt("0x" + third.slice(1) + second + first);
+          const start = Temporal.Instant.from("1582-10-15T00:00Z");
+          return Temporal.Instant.fromEpochNanoseconds(start.epochNanoseconds + steps * 100n);
+        }
+
+        return null;
+      }
+
+      function showUuid(text) {
+        // Groups of 8, 4, 4, 4, and 12 hex digits. The third group starts with
+        // the version, and the fourth with 8, 9, a, or b in the standard kind.
+        const match = text.match(/^[0-9a-f]{8}-[0-9a-f]{4}-([0-9a-f])[0-9a-f]{3}-([0-9a-f])[0-9a-f]{3}-[0-9a-f]{12}$/i);
+        if (match === null) {
+          return false;
+        }
+
+        addElement(results, "h2", "UUID");
+        const list = addElement(results, "dl");
+        addElement(list, "dt", "Version");
+
+        const [, version, variant] = match;
+        if (!/[89ab]/i.test(variant) || !(version in UUID_VERSIONS)) {
+          addElement(list, "dd", "None of the standard ones");
+          return true;
+        }
+
+        addElement(list, "dd", `${version} (${UUID_VERSIONS[version]})`);
+        const time = uuidTime(text, version);
+        if (time !== null) {
+          addTime(list, "Created", time);
+        }
+        return true;
+      }
+
+      function showUrlEncoded(text) {
+        // A percent sign and two hex digits, like %20 for a space.
+        if (!/%[0-9a-f]{2}/i.test(text)) {
+          return false;
+        }
+
+        let decoded;
+        try {
+          decoded = decodeURIComponent(text);
+        } catch {
+          return false;
+        }
+
+        addElement(results, "h2", "URL-encoded text");
+        addElement(results, "pre", decoded);
+        return true;
+      }
+
+      function showBase64(text, foundSomethingElse) {
+        const bytes = decodeBase64(text);
+        if (bytes === null) {
+          return false;
+        }
+
+        const decoded = bytesToText(bytes);
+        if (decoded !== null) {
+          addElement(results, "h2", "Base64 text");
+          addElement(results, "pre", decoded);
+          return true;
+        }
+
+        // Nearly any word or ID is also valid Base64 for some meaningless
+        // bytes, so only show them if there's no better answer.
+        if (foundSomethingElse) {
+          return false;
+        }
+        const hexBytes = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"));
+        addElement(results, "h2", "Base64 binary data, in hex");
+        addElement(results, "pre", hexBytes.join(" "));
+        return true;
+      }
+
+      // Some text fits more than one format, so every match is shown.
+      function decode(text) {
+        results.replaceChildren();
+        message.textContent = "";
+        if (text === "") {
+          return;
+        }
+
+        let isFound = showJwt(text);
+        isFound = showUuid(text) || isFound;
+        isFound = showUrlEncoded(text) || isFound;
+        isFound = showBase64(text, isFound) || isFound;
+        if (!isFound) {
+          message.textContent = "That doesn't look like a JWT, Base64, URL-encoded text, or a UUID.";
+        }
+      }
+
+      document.getElementById("input").addEventListener("input", (event) => {
+        decode(event.target.value.trim());
+      });
+    </script>
+  </body>
+</html>
