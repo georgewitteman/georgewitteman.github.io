@@ -25,7 +25,6 @@
       .yes {
         color: light-dark(green, lightgreen);
       }
-      .no,
       .err {
         color: light-dark(firebrick, lightcoral);
       }
@@ -36,16 +35,16 @@
     <h1>iCloud Private Relay check</h1>
 
     <h2>IPv4</h2>
+    <p class="result" id="result-v4" role="status">Checking...</p>
+    <p id="location-v4"></p>
     <p>Your IP: <code id="ip-v4">looking up...</code></p>
     <p>Hostname: <code id="host-v4">looking up...</code></p>
-    <p class="result" id="result-v4" role="status"></p>
-    <p id="location-v4"></p>
 
     <h2>IPv6</h2>
+    <p class="result" id="result-v6" role="status">Checking...</p>
+    <p id="location-v6"></p>
     <p>Your IP: <code id="ip-v6">looking up...</code></p>
     <p>Hostname: <code id="host-v6">looking up...</code></p>
-    <p class="result" id="result-v6" role="status"></p>
-    <p id="location-v6"></p>
 
     <h2>Check another IP</h2>
     <form id="manual-form">
