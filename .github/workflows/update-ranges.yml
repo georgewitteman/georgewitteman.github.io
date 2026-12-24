@@ -63,12 +63,15 @@ jobs:
         run: |
           date_file=icloud-private-relay/ranges-updated.txt
           last=$(cat "$date_file" 2>/dev/null || echo 0000-00-00)
-          week_ago=$(date -u -d '7 days ago' +%Y-%m-%d)
+          today=$(date -u +%Y-%m-%d)
+          six_days_ago=$(date -u -d '6 days ago' +%Y-%m-%d)
 
           # `git diff --quiet` fails when the file changed. `<` inside [[ ]]
-          # compares text, which puts YYYY-MM-DD dates in order.
-          if ! git diff --quiet -- icloud-private-relay/ranges.csv || [[ "$last" < "$week_ago" ]]; then
-            date -u +%Y-%m-%d > "$date_file"
+          # compares text, which puts YYYY-MM-DD dates in order. A date after today
+          # is a mistake, and so is anything that isn't a date.
+          if ! git diff --quiet -- icloud-private-relay/ranges.csv ||
+            [[ "$last" < "$six_days_ago" || "$last" > "$today" ]]; then
+            echo "$today" > "$date_file"
           fi
 
       - name: Commit if changed

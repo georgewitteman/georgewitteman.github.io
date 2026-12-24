@@ -12,6 +12,7 @@
         max-width: 40rem;
         margin: 2rem auto;
         padding: 0 1rem;
+        overflow-wrap: anywhere;
       }
       /* Form controls default to a smaller font. Match the page instead,
          which also stops iOS Safari zooming in on focus (it zooms below 16px). */
@@ -250,8 +251,13 @@
       }
 
       async function fetchLines() {
-        const response = await fetch("ranges.csv");
-        if (!response.ok) {
+        let response = null;
+        try {
+          response = await fetch("ranges.csv");
+        } catch {
+          // Left as null, which is reported below.
+        }
+        if (response === null || !response.ok) {
           throw new Error("Could not load ranges.csv");
         }
 
