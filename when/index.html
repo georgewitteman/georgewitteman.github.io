@@ -121,7 +121,9 @@
       document.getElementById("zone").value = zone;
 
       if (timeText !== "") {
-        showTime(timeText, zone);
+        // The field empties itself if it's given anything but a plain date and
+        // time, so what's shown always matches the form.
+        showTime(document.getElementById("time").value, zone);
       }
     </script>
   </body>
