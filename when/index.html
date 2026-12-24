@@ -14,34 +14,25 @@
         padding: 0 1rem;
         overflow-wrap: break-word;
       }
-      /* Browsers draw form controls differently, so give them all one look.
-         Their default font is also smaller, and iOS Safari zooms in on
-         focusing anything below 16px. */
+      /* How form controls look is left to the browser, which draws them itself as
+         long as their border and background aren't set. Their default font is too
+         small: iOS Safari zooms in on focusing anything below 16px. */
       input,
       select,
       textarea,
       button {
         box-sizing: border-box;
-        min-height: 2.75rem;
-        padding: 0.25rem 0.5rem;
-        border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
-        border-radius: 0.25rem;
-        background: Canvas;
-        color: inherit;
+        padding: 0.5rem;
         font: inherit;
       }
       input,
+      select,
       textarea {
         width: 100%;
       }
-      /* iOS Safari ignores the minimum height on these. */
-      select {
-        height: 2.75rem;
-      }
+      /* Leaves a gap between rows of buttons. */
       button {
         margin: 0.125rem 0;
-        padding-inline: 0.75rem;
-        background: color-mix(in srgb, currentColor 7%, Canvas);
       }
       .muted {
         opacity: 0.7;
@@ -51,21 +42,6 @@
       }
       .warning {
         color: light-dark(#a35200, orange);
-      }
-      select {
-        width: 100%;
-      }
-      /* iOS Safari draws date inputs as a centered pill, with the text at the
-         top. Make them look like the other inputs. */
-      input[type="datetime-local"] {
-        appearance: none;
-        min-width: 0;
-        padding-block: 0.45rem;
-        text-align: start;
-      }
-      input[type="datetime-local"]::-webkit-date-and-time-value {
-        min-height: 1.5em;
-        text-align: start;
       }
       dt {
         opacity: 0.7;

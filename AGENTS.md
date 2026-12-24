@@ -19,9 +19,9 @@ it sits unmaintained. Every change should be judged against that.
   Anything that can go away, break, or need patching does not belong here.
 - **Only use Baseline "widely available" web features.** Check MDN's
   Baseline badge; "newly available" is not enough, since older devices that
-  never update won't have it. The only exception is `Temporal`. Cosmetic hints
-  that other browsers ignore are also fine, like `autocapitalize`,
-  `autocorrect`, and `::-webkit-date-and-time-value`. Don't use features that
+  never update won't have it. The only exception is `Temporal`. Keyboard hints
+  that other browsers ignore are also fine, like `autocapitalize` and
+  `autocorrect`. Don't use features that
   are experimental, non-standard, or deprecated (or likely to be). Never use
   `var`; use `const`/`let`.
 - **Use `Temporal` for dates and times**, never `Date`. Don't add fallbacks
@@ -34,7 +34,12 @@ it sits unmaintained. Every change should be judged against that.
   defense against script injection, so headers or CSP aren't needed.
 - **Keep it minimal.** Small diffs, few files, no abstractions or features
   nobody asked for. Use relative links so the site works under any path.
-- **Every tool looks the same.** Each tool's CSS starts with the same rules, up
+- **Leave how form controls look to the browser.** They'll differ between
+  browsers, and that's fine. Only set what makes them work: font size, width,
+  and space. Never set their border, background, or `appearance`, which turns
+  off the browser's own drawing and needs fixes for each browser. Don't add CSS
+  for one browser.
+- **Every tool has the same basic CSS.** Each tool's CSS starts with the same rules, up
   to `.warning`. Change them in every tool at once, and put anything only one
   tool needs after them.
 - **Use a `<select>` for a fixed set of choices**, like time zones. Suggestions
