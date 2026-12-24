@@ -158,7 +158,7 @@ Keep it short and easy to scan:
   being cleaned rather than break. The link to clean can be passed as
   `#<link>`, never `?`, so it doesn't reach the server. The page never
   writes links into the address, so they stay out of browser history.
-- `decode/`, `text/`: what's pasted can be secret, so it never goes in the
+- `decode/`, `text/`, `qr/`: what's pasted can be secret, so it never goes in the
   address, where it would reach the server and browser history.
 - `ip/`, `time/`, `when/`, `cron/`: the form is a plain GET, so the browser
   handles the address and history.

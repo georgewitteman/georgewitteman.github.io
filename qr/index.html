@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>QR code maker</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        max-width: 40rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      input,
+      textarea {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 0.25rem 0.5rem;
+        /* Form controls default to a smaller font. Match the page instead,
+           which also stops iOS Safari zooming in on focus (it zooms below 16px). */
+        font: inherit;
+      }
+      /* The white edge is part of the code, so it stays white in dark mode. */
+      img {
+        display: block;
+        width: min(100%, 20rem);
+        image-rendering: pixelated;
+      }
+    </style>
+  </head>
+  <body>
+    <p><a href="../">&larr; Home</a></p>
+    <h1>QR code maker</h1>
+    <p>Make a QR code for a link or any text. It never leaves this page.</p>
+    <p><label>Link or text <textarea id="input" rows="3" inputmode="url" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"></textarea></label></p>
+    <details>
+      <summary>Wi-Fi login</summary>
+      <p><label>Network name <input id="wifi-name" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
+      <p><label>Password (empty if it has none) <input id="wifi-password" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
+    </details>
+    <p id="message" role="status"></p>
+    <div id="output" hidden>
+      <img id="image" alt="QR code">
+      <p><a id="download" download="qr-code.png">Download</a></p>
+    </div>
+
+    <script>
+      // Everything about the format comes from the QR code standard, ISO/IEC
+      // 18004. It allows many variations that readers all have to accept, and
+      // this uses one of each to stay simple: text as bytes, error correction
+      // level M (survives about 15% damage), and mask pattern 0.
+      //
+      // Terms from the standard: a module is one square of the code, a version
+      // is a size of code, and a codeword is a byte in it.
+
+      // For each version from 1 up, at level M: how many blocks the data is
+      // split into, and how many error correction codewords each block gets.
+      // Larger versions exist, but are hard to scan from a screen.
+      const BLOCK_LAYOUTS = [
+        [1, 10], [1, 16], [1, 26], [2, 18], [2, 24],
+        [4, 16], [4, 18], [4, 22], [5, 22], [5, 26],
+        [5, 30], [8, 22], [9, 22], [9, 24], [10, 24],
+        [10, 28], [11, 28], [13, 26], [14, 26], [16, 26],
+      ];
+
+      // The 15 bits that tell readers the level and mask, for level M with
+      // mask 0. Readers look for them next to the corner squares.
+      const FORMAT_BITS = 0b101010000010010;
+
+      // Returns the grid for a version, with its fixed parts drawn. grid[y][x]
+      // is true for dark, false for light, and null where data can go.
+      function makeGrid(version) {
+        const size = 17 + 4 * version;
+        const grid = Array.from({ length: size }, () => Array(size).fill(null));
+
+        // Draws nested squares around a center. Each ring's color is given
+        // from the inside out. Anything past the edge is left out.
+        function drawRings(centerX, centerY, ringColors) {
+          const radius = ringColors.length - 1;
+          for (let y = centerY - radius; y <= centerY + radius; y++) {
+            for (let x = centerX - radius; x <= centerX + radius; x++) {
+              if (x >= 0 && x < size && y >= 0 && y < size) {
+                const ring = Math.max(Math.abs(x - centerX), Math.abs(y - centerY));
+                grid[y][x] = ringColors[ring];
+              }
+            }
+          }
+        }
+
+        // Dotted lines along row 6 and column 6 let readers count modules.
+        for (let i = 0; i < size; i++) {
+          grid[6][i] = i % 2 === 0;
+          grid[i][6] = i % 2 === 0;
+        }
+
+        // Large squares in three corners show where the code is and which way
+        // is up. Each has a light border.
+        const cornerRings = [true, true, false, true, false];
+        drawRings(3, 3, cornerRings);
+        drawRings(size - 4, 3, cornerRings);
+        drawRings(3, size - 4, cornerRings);
+
+        // Small squares in a grid help readers flatten a skewed photo. The gaps
+        // between them are equal, except the first, which takes any leftover.
+        if (version > 1) {
+          const last = size - 7;
+          const gapCount = Math.floor(version / 7) + 1;
+          const gap = Math.ceil((last - 6) / gapCount / 2) * 2;
+          const positions = [6];
+          for (let i = gapCount - 1; i >= 0; i--) {
+            positions.push(last - i * gap);
+          }
+
+          for (const x of positions) {
+            for (const y of positions) {
+              const isOnCorner = (x === 6 && y === 6) || (x === 6 && y === last) || (x === last && y === 6);
+              if (!isOnCorner) {
+                drawRings(x, y, [true, false, true]);
+              }
+            }
+          }
+        }
+
+        // The format bits, lowest first, are written twice in case one copy is
+        // damaged: around the top left corner, and split between the other two.
+        // Both skip the dotted lines.
+        for (let i = 0; i < 15; i++) {
+          const isDark = ((FORMAT_BITS >> i) & 1) === 1;
+          if (i < 8) {
+            grid[i < 6 ? i : i + 1][8] = isDark;
+            grid[8][size - 1 - i] = isDark;
+          } else {
+            grid[8][i === 8 ? 7 : 14 - i] = isDark;
+            grid[size - 15 + i][8] = isDark;
+          }
+        }
+        // One module is always dark.
+        grid[size - 8][8] = true;
+
+        // Larger codes also state their version, next to two of the corners.
+        if (version >= 7) {
+          const versionBits = addVersionCheck(version);
+          for (let i = 0; i < 18; i++) {
+            const isDark = ((versionBits >> i) & 1) === 1;
+            const near = Math.floor(i / 3);
+            const far = size - 11 + (i % 3);
+            grid[near][far] = isDark;
+            grid[far][near] = isDark;
+          }
+        }
+
+        return grid;
+      }
+
+      // Returns the version followed by 12 check bits. They're the remainder of
+      // dividing it by a number from the standard, where subtracting is XOR (^).
+      function addVersionCheck(version) {
+        const divisor = 0b1111100100101;
+        let remainder = version << 12;
+        for (let bit = 17; bit >= 12; bit--) {
+          if ((remainder >> bit) & 1) {
+            remainder ^= divisor << (bit - 12);
+          }
+        }
+        return (version << 12) | remainder;
+      }
+
+      // Error correction uses Reed-Solomon codes, whose arithmetic always gives
+      // another byte: adding is XOR, and multiplying is this. It's long
+      // multiplication in binary, brought back under 256 at each step.
+      function multiply(first, second) {
+        let product = 0;
+        for (let bit = 7; bit >= 0; bit--) {
+          product <<= 1;
+          if (product > 255) {
+            product ^= 0b100011101;
+          }
+          if ((second >> bit) & 1) {
+            product ^= first;
+          }
+        }
+        return product;
+      }
+
+      // Returns the error correction codewords for a block. They're the
+      // remainder of dividing the block, as a polynomial, by a "generator"
+      // polynomial that depends only on how many are needed.
+      function makeErrorCorrection(block, count) {
+        // The generator is (x - 1)(x - 2)(x - 4)..., doubling each time. This
+        // holds its coefficients, highest power first, without the leading 1.
+        let generator = [];
+        let root = 1;
+        for (let i = 0; i < count; i++) {
+          const longer = [1, ...generator, 0];
+          generator = longer.slice(1).map((coefficient, index) => coefficient ^ multiply(longer[index], root));
+          root = multiply(root, 2);
+        }
+
+        // Long division, keeping only the remainder.
+        let remainder = Array(count).fill(0);
+        for (const codeword of block) {
+          const factor = codeword ^ remainder[0];
+          remainder = [...remainder.slice(1), 0].map((value, index) => value ^ multiply(generator[index], factor));
+        }
+        return remainder;
+      }
+
+      // Returns the data codewords: a header, the bytes, and padding.
+      function makeDataCodewords(bytes, version, codewordCount) {
+        // The header is 0100, meaning bytes, then how many there are.
+        const lengthBits = version < 10 ? 8 : 16;
+        let bits = "0100" + bytes.length.toString(2).padStart(lengthBits, "0");
+        for (const byte of bytes) {
+          bits += byte.toString(2).padStart(8, "0");
+        }
+        // Four zeros mark the end, and also complete the last codeword.
+        bits += "0000";
+
+        const codewords = bits.match(/.{8}/g).map((codeword) => parseInt(codeword, 2));
+        // The standard fills any space left with these two, in turn.
+        for (let i = 0; codewords.length < codewordCount; i++) {
+          codewords.push(i % 2 === 0 ? 0b11101100 : 0b00010001);
+        }
+        return codewords;
+      }
+
+      // Splits the data into blocks, adds error correction to each, and mixes
+      // them together, so that one damaged spot is spread over many blocks.
+      function makeAllCodewords(data, blockCount, correctionCount) {
+        const dataBlocks = [];
+        let start = 0;
+        for (let i = 0; i < blockCount; i++) {
+          // When the data doesn't divide evenly, the later blocks get one more.
+          const length = Math.floor((data.length + i) / blockCount);
+          dataBlocks.push(data.slice(start, start + length));
+          start += length;
+        }
+        const correctionBlocks = dataBlocks.map((block) => makeErrorCorrection(block, correctionCount));
+
+        // Takes the first codeword of every block, then the second, and so on.
+        function interleave(blocks) {
+          const longest = blocks.at(-1).length;
+          const mixed = [];
+          for (let i = 0; i < longest; i++) {
+            for (const block of blocks) {
+              if (i < block.length) {
+                mixed.push(block[i]);
+              }
+            }
+          }
+          return mixed;
+        }
+        return [...interleave(dataBlocks), ...interleave(correctionBlocks)];
+      }
+
+      // Writes the codewords into the free modules, in columns two wide that
+      // zigzag up and down from the bottom right.
+      function drawCodewords(grid, codewords) {
+        const size = grid.length;
+        const bits = codewords.map((codeword) => codeword.toString(2).padStart(8, "0")).join("");
+        let bitIndex = 0;
+        let isGoingUp = true;
+
+        for (let right = size - 1; right > 0; right -= 2) {
+          // Skip over the vertical dotted line.
+          if (right === 6) {
+            right = 5;
+          }
+
+          for (let step = 0; step < size; step++) {
+            const y = isGoingUp ? size - 1 - step : step;
+            for (const x of [right, right - 1]) {
+              if (grid[y][x] === null) {
+                // A few modules can be left over, and count as 0.
+                const isOne = bits[bitIndex] === "1";
+                bitIndex++;
+                // Mask 0 flips every other module, like a checkerboard, which
+                // breaks up large areas of one color.
+                const isFlipped = (x + y) % 2 === 0;
+                grid[y][x] = isOne !== isFlipped;
+              }
+            }
+          }
+          isGoingUp = !isGoingUp;
+        }
+      }
+
+      // Returns the finished grid for the smallest version that fits the text,
+      // or null if it's too long for all of them.
+      function makeQrCode(text) {
+        const bytes = new TextEncoder().encode(text);
+
+        for (const [i, [blockCount, correctionCount]] of BLOCK_LAYOUTS.entries()) {
+          const version = i + 1;
+          const grid = makeGrid(version);
+          const freeModules = grid.flat().filter((module) => module === null).length;
+          const dataCount = Math.floor(freeModules / 8) - blockCount * correctionCount;
+
+          // The header and end mark take up two codewords, or three once the
+          // length needs 16 bits.
+          const overhead = version < 10 ? 2 : 3;
+          if (bytes.length + overhead > dataCount) {
+            continue;
+          }
+
+          const data = makeDataCodewords(bytes, version, dataCount);
+          drawCodewords(grid, makeAllCodewords(data, blockCount, correctionCount));
+          return grid;
+        }
+        return null;
+      }
+
+      // Returns the code as a PNG image, in a data: URL. An image, unlike a
+      // canvas on the page, can be saved or copied by pressing on it.
+      function drawImage(grid) {
+        // Readers need a light edge four modules wide.
+        const edge = 4;
+        const pixelsPerModule = 10;
+        const canvas = document.createElement("canvas");
+        canvas.width = (grid.length + 2 * edge) * pixelsPerModule;
+        canvas.height = canvas.width;
+
+        const context = canvas.getContext("2d");
+        context.fillStyle = "white";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = "black";
+        for (const [y, row] of grid.entries()) {
+          for (const [x, isDark] of row.entries()) {
+            if (isDark) {
+              context.fillRect((x + edge) * pixelsPerModule, (y + edge) * pixelsPerModule, pixelsPerModule, pixelsPerModule);
+            }
+          }
+        }
+        return canvas.toDataURL();
+      }
+
+      const input = document.getElementById("input");
+      const output = document.getElementById("output");
+      const message = document.getElementById("message");
+      const wifiName = document.getElementById("wifi-name");
+      const wifiPassword = document.getElementById("wifi-password");
+
+      function update() {
+        message.textContent = "";
+        output.hidden = true;
+        if (input.value === "") {
+          return;
+        }
+
+        const grid = makeQrCode(input.value);
+        if (grid === null) {
+          message.textContent = "That's too long for a QR code that's easy to scan.";
+          return;
+        }
+
+        const imageUrl = drawImage(grid);
+        document.getElementById("image").src = imageUrl;
+        document.getElementById("download").href = imageUrl;
+        output.hidden = false;
+      }
+
+      // Fills in the text that phones recognize as a Wi-Fi login, like
+      // WIFI:T:WPA;S:Example;P:password;;
+      function useWifi() {
+        // Characters with a meaning in that format need a backslash in front.
+        // $& stands for whatever character was matched.
+        const [name, password] = [wifiName, wifiPassword].map((field) => field.value.replace(/[\\;,:"]/g, "\\$&"));
+        input.value = password === "" ? `WIFI:T:nopass;S:${name};;` : `WIFI:T:WPA;S:${name};P:${password};;`;
+        update();
+      }
+
+      input.addEventListener("input", update);
+      wifiName.addEventListener("input", useWifi);
+      wifiPassword.addEventListener("input", useWifi);
+    </script>
+  </body>
+</html>
