@@ -143,8 +143,9 @@ Keep it short and easy to scan:
 - `flight-calendar/airports.json`: a one-time snapshot of `mwgg/Airports`
   (MIT, notice in `NOTICE.txt`), never refreshed, with some wrong time zones
   near borders corrected. `airlines.json` is a short
-  handwritten list of major airlines. Both are only suggestions: the page
-  accepts any airline text, and any airport's time zone can be typed in.
+  handwritten list of major airlines, and the page has one of busy airports to
+  suggest. The page still accepts any airline text or airport code, and any
+  airport's time zone can be typed in.
 - `flight-calendar/`: the `.ics` uses `TZID` times with a `VTIMEZONE`
   generated from `Temporal` for each zone, so no zone rules are bundled. The
   departure airport gets Apple's structured location so Calendar links it to

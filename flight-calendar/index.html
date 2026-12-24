@@ -159,14 +159,14 @@
         <label>Flight number <input class="number" required inputmode="numeric" autocomplete="off" placeholder="41"></label>
 
         <div class="airport" data-end="departure">
-          <label>From (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search by name or code"></label>
+          <label>From (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Code, like SFO, or a big city"></label>
           <p class="airport-note warning" role="status" hidden></p>
           <label>Departs (local time) <input class="time" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" autocomplete="off" required></label>
           <label>Time zone <input class="zone" required autocapitalize="words" list="zones" autocomplete="off" autocorrect="off" spellcheck="false"></label>
         </div>
 
         <div class="airport" data-end="arrival">
-          <label>To (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search by name or code"></label>
+          <label>To (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Code, like SFO, or a big city"></label>
           <p class="airport-note warning" role="status" hidden></p>
           <label>Arrives (local time) <input class="time" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" autocomplete="off" required></label>
           <label>Time zone <input class="zone" required autocapitalize="words" list="zones" autocomplete="off" autocorrect="off" spellcheck="false"></label>
@@ -188,6 +188,29 @@
       // Look-ups by code. Empty if the data files fail to load.
       const airports = new Map();
       const airlines = new Map();
+
+      // Busy airports to suggest. The full list has thousands, which makes the
+      // suggestions slow on iPhones. Any other code can still be typed.
+      const SUGGESTED_AIRPORTS = [
+        "ABQ", "ADD", "ADL", "AKL", "ALB", "AMS", "ANC", "ARN", "ASE", "ATH", "ATL", "AUA",
+        "AUH", "AUS", "BCN", "BDL", "BER", "BHM", "BKK", "BLR", "BNA", "BNE", "BOG", "BOI",
+        "BOM", "BOS", "BRU", "BTV", "BUD", "BUF", "BUR", "BWI", "BZN", "CAI", "CAN", "CDG",
+        "CGK", "CHC", "CHS", "CLE", "CLT", "CMH", "CMN", "CPH", "CPT", "CTU", "CUN", "CVG",
+        "DAL", "DCA", "DEL", "DEN", "DFW", "DOH", "DPS", "DSM", "DTW", "DUB", "DUS", "DXB",
+        "EDI", "EGE", "ELP", "EWR", "EZE", "FAT", "FCO", "FLL", "FLR", "FRA", "GDL", "GEG",
+        "GIG", "GMP", "GRR", "GRU", "GSO", "GSP", "GVA", "HAM", "HAN", "HEL", "HKG", "HND",
+        "HNL", "HOU", "HYD", "IAD", "IAH", "ICN", "IND", "IST", "JAC", "JAX", "JFK", "JNB",
+        "KEF", "KIX", "KOA", "KUL", "LAS", "LAX", "LGA", "LGB", "LGW", "LHR", "LIH", "LIM",
+        "LIR", "LIS", "LIT", "LTN", "LYS", "MAD", "MAN", "MBJ", "MCI", "MCO", "MDW", "MEL",
+        "MEM", "MEX", "MHT", "MIA", "MKE", "MNL", "MSN", "MSP", "MSY", "MTY", "MUC", "MXP",
+        "MYR", "NAP", "NAS", "NBO", "NCE", "NRT", "OAK", "OGG", "OKC", "OMA", "ONT", "OPO",
+        "ORD", "ORF", "ORY", "OSL", "PDX", "PEK", "PER", "PHL", "PHX", "PIT", "PKX", "PRG",
+        "PSP", "PTY", "PUJ", "PVD", "PVG", "PVR", "PWM", "RDU", "RIC", "RNO", "ROC", "RSW",
+        "SAN", "SAT", "SAV", "SBA", "SCL", "SDF", "SEA", "SFO", "SGN", "SHA", "SIN", "SJC",
+        "SJD", "SJO", "SJU", "SLC", "SMF", "SNA", "STL", "STN", "SXM", "SYD", "SYR", "TLV",
+        "TPA", "TPE", "TUL", "TUS", "TYS", "VCE", "VIE", "WAW", "WLG", "YEG", "YHZ", "YOW",
+        "YUL", "YVR", "YYC", "YYZ", "ZQN", "ZRH",
+      ];
 
       // Describes a time zone in the visitor's language, like "New York, Eastern
       // Time" for America/New_York.
@@ -223,12 +246,15 @@
             loadJson("airlines.json"),
           ]);
 
-          const airportOptions = document.getElementById("airports");
           for (const airport of airportList) {
             airports.set(airport.code, airport);
+          }
+
+          const airportOptions = document.getElementById("airports");
+          for (const code of SUGGESTED_AIRPORTS) {
             const option = document.createElement("option");
-            option.value = airport.code;
-            option.label = airportOptionText(airport);
+            option.value = code;
+            option.label = airportOptionText(airports.get(code));
             airportOptions.append(option);
           }
 
