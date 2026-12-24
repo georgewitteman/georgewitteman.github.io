@@ -364,6 +364,13 @@
       // Fills in the text that phones recognize as a Wi-Fi login, like
       // WIFI:T:WPA;S:Example;P:password;;
       function useWifi() {
+        // A login without a network name can't work.
+        if (wifiName.value === "") {
+          input.value = "";
+          update();
+          return;
+        }
+
         // Characters with a meaning in that format need a backslash in front.
         // $& stands for whatever character was matched.
         const [name, password] = [wifiName, wifiPassword].map((field) => field.value.replace(/[\\;,:"]/g, "\\$&"));
