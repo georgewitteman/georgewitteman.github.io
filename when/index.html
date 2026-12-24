@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Time zone link</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        max-width: 40rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      /* Form controls default to a smaller font. Match the page instead,
+         which also stops iOS Safari zooming in on focus (it zooms below 16px). */
+      input,
+      button {
+        font: inherit;
+      }
+      input {
+        box-sizing: border-box;
+        display: block;
+        width: 100%;
+        padding: 0.25rem 0.5rem;
+      }
+      /* iOS Safari draws date inputs as a gray, centered pill in the accent
+         color, with the text at the top. Make them look like the other
+         inputs. */
+      input[type="datetime-local"] {
+        appearance: none;
+        min-width: 0;
+        max-width: 100%;
+        padding-block: 0.45rem;
+        background-color: Canvas;
+        color: inherit;
+        line-height: 1.5;
+        text-align: start;
+      }
+      input[type="datetime-local"]::-webkit-date-and-time-value {
+        min-height: 1.5em;
+        text-align: start;
+      }
+      dt {
+        opacity: 0.7;
+      }
+      dd {
+        margin: 0 0 0.75rem;
+        overflow-wrap: anywhere;
+      }
+      .problem {
+        color: light-dark(firebrick, lightcoral);
+      }
+    </style>
+  </head>
+  <body>
+    <p><a href="../">&larr; Home</a></p>
+    <h1>Time zone link</h1>
+    <div id="results"></div>
+    <p>Pick a time to get a link that shows it in each person's own time zone.</p>
+
+    <!-- With no script involved, submitting loads this page again with the
+         fields in its address, which makes that address the link to share. -->
+    <form>
+      <p><label>Time <input id="time" name="time" type="datetime-local" required max="9999-12-31T23:59"></label></p>
+      <p><label>Time zone <input id="zone" name="zone" required list="zones" placeholder="e.g. America/Chicago" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
+      <datalist id="zones"></datalist>
+      <button>Get link</button>
+    </form>
+
+    <script>
+      const results = document.getElementById("results");
+
+      function addElement(parent, tag, text, className = "") {
+        const child = document.createElement(tag);
+        child.textContent = text;
+        child.className = className;
+        parent.append(child);
+        return child;
+      }
+
+      function addTime(list, label, zonedTime) {
+        addElement(list, "dt", label);
+        addElement(list, "dd", zonedTime.toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" }));
+      }
+
+      function showTime(timeText, zone) {
+        let originalTime;
+        try {
+          // The link holds the local time and zone rather than a UTC time, so
+          // "3 PM in Chicago" stays right even if Chicago's rules change. A
+          // time skipped by a clock change moves later by the size of the skip.
+          originalTime = Temporal.PlainDateTime.from(timeText).toZonedDateTime(zone);
+        } catch {
+          addElement(results, "p", "That link's time or time zone isn't valid. Time zones need to be names like America/Chicago.", "problem");
+          return;
+        }
+
+        const localZone = Temporal.Now.timeZoneId();
+        const list = addElement(results, "dl", "");
+        addTime(list, `Your time (${localZone})`, originalTime.withTimeZone(localZone));
+        if (zone !== localZone) {
+          addTime(list, `Original time (${zone})`, originalTime);
+        }
+        addElement(results, "p", "To share this time, send someone this page's address.");
+      }
+
+      // Suggest every time zone the browser knows.
+      for (const zone of Intl.supportedValuesOf("timeZone")) {
+        const option = document.createElement("option");
+        option.value = zone;
+        document.getElementById("zones").append(option);
+      }
+
+      // Fill in the form from the address, or with the visitor's own zone.
+      const parameters = new URLSearchParams(location.search);
+      const timeText = (parameters.get("time") ?? "").trim();
+      const zone = (parameters.get("zone") ?? Temporal.Now.timeZoneId()).trim();
+      document.getElementById("time").value = timeText;
+      document.getElementById("zone").value = zone;
+
+      if (timeText !== "") {
+        showTime(timeText, zone);
+      }
+    </script>
+  </body>
+</html>

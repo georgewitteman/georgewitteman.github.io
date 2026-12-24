@@ -160,9 +160,10 @@ Keep it short and easy to scan:
   writes links into the address, so they stay out of browser history.
 - `decode/`, `text/`: what's pasted can be secret, so it never goes in the
   address, where it would reach the server and browser history.
-- `ip/`: the form is a plain GET, so the browser handles the address and
-  history. The special ranges rarely change, and an outdated list only
-  affects the "Type" line.
+- `ip/`, `time/`, `when/`, `cron/`: the form is a plain GET, so the browser
+  handles the address and history.
+- `ip/`: the special ranges rarely change, and an outdated list only affects
+  the "Type" line.
 - `dns/`: queries are standard DNS-over-HTTPS (RFC 8484 binary messages),
   not Google's or Cloudflare's JSON APIs, so any DoH server works. It uses
   one server at a time, chosen in the page or with `?server=`.
