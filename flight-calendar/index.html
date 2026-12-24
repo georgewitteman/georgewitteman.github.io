@@ -388,7 +388,9 @@
         }
 
         document.getElementById("confirmation").value = draft.confirmation ?? "";
-        for (const saved of draft.flights) {
+        for (const savedFlight of draft.flights) {
+          // Anything that isn't a saved flight, like null, becomes an empty one.
+          const saved = savedFlight ?? {};
           addFlight(saved.airline ?? "", saved.fromAirport ?? "", saved.toAirport ?? "", saved.fromTime ?? "");
           const flight = flightsContainer.lastElementChild;
           const departure = flight.querySelector('[data-end="departure"]');
