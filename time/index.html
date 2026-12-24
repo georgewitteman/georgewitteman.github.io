@@ -126,7 +126,9 @@
 
       // Describes the gap between two times, like "2 days, 3 hours ago".
       function describeDistance(now, time) {
-        const duration = now.until(time, { largestUnit: "years", smallestUnit: "seconds" });
+        // Fractions of a second are left out below. Rounding them off here with
+        // smallestUnit fails for the earliest and latest possible times.
+        const duration = now.until(time, { largestUnit: "years" });
         const units = ["years", "months", "days", "hours", "minutes", "seconds"];
 
         const parts = [];
