@@ -55,12 +55,15 @@ it sits unmaintained. Every change should be judged against that.
 
 - Serve the repo with `python3 -m http.server` and open the changed page
   from there. Pages that `fetch` their data files don't work from `file://`.
+- The browsers that matter most are Safari on iPhone and Chrome on desktop,
+  so test in both WebKit and Chromium.
 - Try a few made-up inputs, including ones that should be left alone, and
   check that the page shows no errors.
 - For `clean-link/`, run every site rule example, not just the changed one.
-- Agents without a screen can do this with headless Chromium (Playwright),
-  from a script kept outside the repo. Stand in for external services that
-  aren't reachable from the sandbox.
+- Agents without a screen can do this with headless Chromium (Playwright)
+  and WebKitGTK (Ubuntu's `webkit2gtk-driver`), from a script kept outside
+  the repo. Stand in for external services that aren't reachable from the
+  sandbox.
 
 ## Code style
 
