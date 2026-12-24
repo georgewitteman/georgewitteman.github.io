@@ -72,6 +72,7 @@
       <p>
         <span class="muted">Examples:</span>
         <button type="button" data-example="example.com">example.com</button>
+        <button id="this-site-example" type="button" data-example="">This site</button>
         <button type="button" data-example="_dmarc.example.com">_dmarc.example.com</button>
         <button type="button" data-example="1.1.1.1">1.1.1.1</button>
       </p>
@@ -1400,6 +1401,7 @@
         submit();
       });
 
+      document.getElementById("this-site-example").dataset.example = location.hostname;
       for (const button of document.querySelectorAll("[data-example]")) {
         button.addEventListener("click", () => {
           nameInput.value = button.dataset.example;
