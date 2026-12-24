@@ -71,8 +71,8 @@
     <p id="cut-off" hidden></p>
 
     <script>
-      // Enough to look through by hand, and few enough to stay fast. The
-      // findings still cover all of the text.
+      // The most rows to put in each list. Enough to look through by hand, and
+      // few enough to stay fast.
       const MAX_ROWS = 1000;
 
       // Keyboard characters that can't be seen in the table.
@@ -148,7 +148,7 @@
             counts.set(character, (counts.get(character) ?? 0) + 1);
           }
         }
-        for (const [character, count] of counts) {
+        for (const [character, count] of [...counts].slice(0, MAX_ROWS)) {
           const item = addElement(findings, "li", `${count.toLocaleString()} \u00d7 ${formatCodePoint(character)} ${describeType(character)} `);
           // <bdi> stops characters that change the text's direction from
           // rearranging the rest of the line.
@@ -156,7 +156,12 @@
         }
 
         const byteCount = new TextEncoder().encode(text).length;
-        const verdict = counts.size === 0 ? "Only standard keyboard characters." : "Not on a standard keyboard:";
+        let verdict = "Not on a standard keyboard:";
+        if (counts.size === 0) {
+          verdict = "Only standard keyboard characters.";
+        } else if (counts.size > MAX_ROWS) {
+          verdict = `Not on a standard keyboard (the first ${MAX_ROWS.toLocaleString()} of ${counts.size.toLocaleString()}):`;
+        }
         summary.textContent = `${countOf(characters.length, "character")}, ${countOf(byteCount, "byte")} as UTF-8. ${verdict}`;
 
         // Show the characters one by one.
