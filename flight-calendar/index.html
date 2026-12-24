@@ -681,15 +681,15 @@
           `LOCATION:${escapeText(airportLabel(departure.code, departure.airport))}`,
         ];
 
-        // Apple Calendar turns a structured location into a map link. The
-        // parameter values are quoted, so they can't contain quotes.
+        // Apple Calendar turns a structured location into a map link, but only
+        // if its title is the same as LOCATION. The title is quoted, so it
+        // can't contain quotes.
         const airport = departure.airport;
         if (airport) {
-          const address = [airport.city, airport.country].filter(Boolean).join(", ").replace(/"/g, "");
           const name = airportLabel(departure.code, airport).replace(/"/g, "");
           lines.push(
             `GEO:${airport.latitude};${airport.longitude}`,
-            `X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS="${address}";X-APPLE-RADIUS=1000;X-TITLE="${name}":geo:${airport.latitude},${airport.longitude}`,
+            `X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-APPLE-RADIUS=1000;X-TITLE="${name}":geo:${airport.latitude},${airport.longitude}`,
           );
         }
 
