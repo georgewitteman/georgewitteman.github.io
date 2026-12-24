@@ -64,11 +64,13 @@
         <input id="name" aria-label="Domain name or IP address" placeholder="e.g. example.com" inputmode="url" enterkeyhint="search" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
         <button>Look up</button>
       </p>
-      <p class="row">
-        <label for="server">Server</label>
-        <input id="server" type="url" enterkeyhint="search" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
-      </p>
-      <p id="server-examples"><span class="muted">Examples:</span></p>
+      <details id="server-settings">
+        <summary>Server</summary>
+        <p class="row">
+          <input id="server" type="url" aria-label="Server address" enterkeyhint="search" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
+        </p>
+        <p id="server-examples"><span class="muted">Examples:</span></p>
+      </details>
     </form>
 
     <div id="summary" role="status"></div>
@@ -157,6 +159,7 @@
       const form = document.getElementById("form");
       const nameInput = document.getElementById("name");
       const serverInput = document.getElementById("server");
+      const serverSettings = document.getElementById("server-settings");
       const serverExamples = document.getElementById("server-examples");
       const summary = document.getElementById("summary");
       const results = document.getElementById("results");
@@ -1328,16 +1331,23 @@
         });
       }
 
-      window.addEventListener("popstate", () => {
+      // Fills the form from the page address. The server settings open when
+      // they aren't the default, so it's clear where answers come from.
+      function fillForm() {
         nameInput.value = nameFromAddress();
         serverInput.value = serverFromAddress();
+        if (serverInput.value !== DEFAULT_SERVER) {
+          serverSettings.open = true;
+        }
         showNameInTitle();
+      }
+
+      window.addEventListener("popstate", () => {
+        fillForm();
         lookUp(nameInput.value, serverInput.value);
       });
 
-      nameInput.value = nameFromAddress();
-      serverInput.value = serverFromAddress();
-      showNameInTitle();
+      fillForm();
       if (nameInput.value === "") {
         nameInput.focus();
       } else {
