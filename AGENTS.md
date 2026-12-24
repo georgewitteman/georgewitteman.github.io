@@ -137,7 +137,8 @@ Keep it short and easy to scan:
   (`bgp.he.net`), the flight page's status link (a Google search), and the
   decoder's `jwt.io` link are only links, never fetched.
 - `flight-calendar/airports.json`: a one-time snapshot of `mwgg/Airports`
-  (MIT, notice in `NOTICE.txt`), never refreshed. `airlines.json` is a short
+  (MIT, notice in `NOTICE.txt`), never refreshed, with some wrong time zones
+  near borders corrected. `airlines.json` is a short
   handwritten list of major airlines. Both are only suggestions: the page
   accepts any airline text, and any airport's time zone can be typed in.
 - `flight-calendar/`: the `.ics` uses `TZID` times with a `VTIMEZONE`
