@@ -99,6 +99,7 @@
     </form>
 
     <div id="output" role="status" hidden>
+      <ul id="flight-list"></ul>
       <p>
         <a id="download">Download .ics</a>
         &middot;
@@ -723,6 +724,15 @@
         // iPhone Safari can open a calendar data URL straight into an
         // add-to-calendar sheet, which a downloaded file doesn't.
         openLink.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(text);
+
+        // A wrong date or AM/PM stands out in the flight's length.
+        const flightList = document.getElementById("flight-list");
+        flightList.replaceChildren();
+        for (const { departure, arrival } of flights) {
+          const item = document.createElement("li");
+          item.textContent = `${departure.code} \u2192 ${arrival.code}, ${formatDuration(departure.time, arrival.time)}`;
+          flightList.append(item);
+        }
 
         output.hidden = false;
         output.scrollIntoView({ block: "nearest" });
