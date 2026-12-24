@@ -53,18 +53,22 @@
         color: light-dark(#a35200, orange);
       }
       /* iOS Safari only shows the arrow that opens the suggestions if the field
-         keeps the browser's own look, so the usual border is an outline drawn on
-         top of the browser's. Focused fields keep the browser's outline. Only
-         iOS supports -webkit-touch-callout, so other browsers skip this. */
+         keeps the browser's own look. So the usual border goes on a wrapper, as
+         an outline, which is drawn on top of the field. Only iOS supports
+         -webkit-touch-callout, so other browsers skip this. */
+      .suggestions {
+        display: flex;
+      }
       @supports (-webkit-touch-callout: none) {
+        .suggestions {
+          border-radius: 0.25rem;
+          outline: 1px solid color-mix(in srgb, currentColor 50%, Canvas);
+          outline-offset: -1px;
+        }
         input[list] {
           border: revert;
           border-radius: revert;
           background: revert;
-        }
-        input[list]:not(:focus) {
-          outline: 1px solid color-mix(in srgb, currentColor 50%, Canvas);
-          outline-offset: -1px;
         }
       }
       select {
@@ -165,18 +169,18 @@
     <template id="flight-template">
       <fieldset class="flight">
         <legend class="flight-title"></legend>
-        <label>Airline <input class="airline" autocapitalize="characters" list="airlines" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search by name or code"></label>
+        <label>Airline <span class="suggestions"><input class="airline" autocapitalize="characters" list="airlines" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search by name or code"></span></label>
         <label>Flight number <input class="number" required inputmode="numeric" autocomplete="off" placeholder="41"></label>
 
         <div class="airport" data-end="departure">
-          <label>From (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Code, like SFO, or a big city"></label>
+          <label>From (airport) <span class="suggestions"><input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Code, like SFO, or a big city"></span></label>
           <p class="airport-note warning" role="status" hidden></p>
           <label>Departs (local time) <input class="time" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" autocomplete="off" required></label>
           <label>Time zone <select class="zone" required autocomplete="off"><option value="">Choose a time zone</option></select></label>
         </div>
 
         <div class="airport" data-end="arrival">
-          <label>To (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Code, like SFO, or a big city"></label>
+          <label>To (airport) <span class="suggestions"><input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Code, like SFO, or a big city"></span></label>
           <p class="airport-note warning" role="status" hidden></p>
           <label>Arrives (local time) <input class="time" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" autocomplete="off" required></label>
           <label>Time zone <select class="zone" required autocomplete="off"><option value="">Choose a time zone</option></select></label>
