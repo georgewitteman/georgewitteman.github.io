@@ -34,24 +34,11 @@
       button {
         margin: 0.125rem 0;
       }
-      .muted {
-        opacity: 0.7;
-      }
       .problem {
         color: light-dark(firebrick, lightcoral);
       }
       .warning {
         color: light-dark(#a35200, orange);
-      }
-      code {
-        font-family: ui-monospace, monospace;
-        font-size: 0.875rem;
-      }
-      .result {
-        padding: 0.75rem;
-        border-radius: 0.25rem;
-        background: color-mix(in srgb, currentColor 7%, transparent);
-        font-family: ui-monospace, monospace;
       }
     </style>
   </head>
@@ -65,7 +52,7 @@
     <p id="paste-row" hidden><button id="paste" type="button">Paste</button></p>
 
     <p>
-      <span class="muted">Examples:</span>
+      Examples:
       <button type="button" data-example="https://example.com/article?id=42&amp;utm_source=newsletter&amp;fbclid=abc123">Tracking</button>
       <button type="button" data-example="https://www.amazon.com/Example-Widget/dp/B0EXAMPLE1/ref=sr_1_3?crid=2XYZ&amp;qid=1700000000">Amazon</button>
       <button type="button" data-example="https://www.youtube.com/watch?v=AbCdEfGhIjK&amp;t=42s&amp;si=abc123&amp;pp=xyz">YouTube</button>
@@ -94,16 +81,16 @@
     <p id="error" class="problem" role="status" hidden>That doesn't look like a link. Paste only the link, with no other text.</p>
 
     <div id="output" hidden>
-      <p class="result"><a id="result" target="_blank" rel="noreferrer"></a></p>
+      <p><a id="result" target="_blank" rel="noreferrer"></a></p>
       <p>
         <button id="copy" type="button">Copy</button>
-        <span id="summary" class="muted" role="status"></span>
+        <span id="summary" role="status"></span>
       </p>
-      <p id="short-link-note" class="muted" hidden>
+      <p id="short-link-note" hidden>
         This is a short link, which hides the real address. Open it, then
         paste the full address here to clean it completely.
       </p>
-      <p id="gmail-note" class="muted" hidden>
+      <p id="gmail-note" hidden>
         Gmail links open in your browser's default Google account, so this
         one won't find the email if it's in a different account.
       </p>

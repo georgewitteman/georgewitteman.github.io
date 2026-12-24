@@ -34,9 +34,6 @@
       button {
         margin: 0.125rem 0;
       }
-      .muted {
-        opacity: 0.7;
-      }
       .problem {
         color: light-dark(firebrick, lightcoral);
       }
@@ -48,11 +45,8 @@
       input[type="datetime-local"] {
         width: auto;
       }
-      dt {
-        opacity: 0.7;
-      }
       dd {
-        margin: 0 0 0.75rem;
+        margin-bottom: 0.75rem;
       }
     </style>
   </head>
@@ -71,7 +65,7 @@
       <button>Get link</button>
     </form>
     <p>
-      <span class="muted">Examples:</span>
+      Examples:
       <a href="?time=2030-03-17T09:00&amp;zone=America/Chicago">9 AM in Chicago</a>
       &middot;
       <a href="?time=2030-03-17T18:30&amp;zone=Asia/Tokyo">6:30 PM in Tokyo</a>

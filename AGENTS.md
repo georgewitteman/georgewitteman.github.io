@@ -39,12 +39,15 @@ it sits unmaintained. Every change should be judged against that.
   and space. Never set their border, background, or `appearance`, which turns
   off the browser's own drawing and needs fixes for each browser. Don't add CSS
   for one browser.
-- **Every tool has the same basic CSS.** Each tool's CSS starts with the same rules, up
-  to `.warning`. Change them in every tool at once, and put anything only one
-  tool needs after them.
+- **Every tool has the same basic CSS.** Each tool's CSS starts with the same
+  rules, up to `.warning`. Change them in every tool at once, and put anything
+  only one tool needs after them.
 - **Use a `<select>` for a fixed set of choices**, like time zones. Suggestions
   (`<datalist>`) are awkward on iPhones, so they're only for fields that accept
   other text too.
+- **Style only what has a purpose beyond looks**, like lining up labels so a form
+  is quicker to read, or space between results. Otherwise use the browser's
+  defaults.
 - **Dark mode comes from the browser.** Each page has the `color-scheme`
   meta tag. Only colors the page sets itself need `light-dark()`.
 - **Errors are red and warnings are orange.** A warning is for when the page

@@ -34,33 +34,11 @@
       button {
         margin: 0.125rem 0;
       }
-      .muted {
-        opacity: 0.7;
-      }
       .problem {
         color: light-dark(firebrick, lightcoral);
       }
       .warning {
         color: light-dark(#a35200, orange);
-      }
-      .row {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-      }
-      .row input {
-        flex: 1;
-        min-width: 0;
-      }
-      code {
-        font-family: ui-monospace, monospace;
-        font-size: 0.875rem;
-      }
-      .result {
-        font-weight: bold;
-      }
-      .yes {
-        color: light-dark(green, lightgreen);
       }
     </style>
   </head>
@@ -69,25 +47,25 @@
     <h1>iCloud Private Relay check</h1>
 
     <h2>IPv4</h2>
-    <p class="result" id="result-v4" role="status">Checking...</p>
+    <p id="result-v4" role="status">Checking...</p>
     <p id="location-v4"></p>
     <p>Your IP: <code id="ip-v4">looking up...</code> <a id="details-v4" hidden>Details</a></p>
     <p>Hostname: <code id="host-v4">looking up...</code></p>
 
     <h2>IPv6</h2>
-    <p class="result" id="result-v6" role="status">Checking...</p>
+    <p id="result-v6" role="status">Checking...</p>
     <p id="location-v6"></p>
     <p>Your IP: <code id="ip-v6">looking up...</code> <a id="details-v6" hidden>Details</a></p>
     <p>Hostname: <code id="host-v6">looking up...</code></p>
 
     <section id="manual">
       <h2>Check another IP</h2>
-      <form id="manual-form" class="row">
-        <input id="manual-ip" aria-label="IP address" placeholder="e.g. 172.224.224.1" inputmode="url" enterkeyhint="go" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
+      <form id="manual-form">
+        <p><input id="manual-ip" aria-label="IP address" placeholder="e.g. 172.224.224.1" inputmode="url" enterkeyhint="go" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"></p>
         <button>Check</button>
       </form>
       <p>
-        <span class="muted">Examples:</span>
+        Examples:
         <button type="button" data-example="172.224.226.1">172.224.226.1</button>
         <button type="button" data-example="192.0.2.1">192.0.2.1</button>
       </p>
@@ -103,12 +81,12 @@
           <button type="button" data-example="hello">Invalid: not an address</button>
         </p>
       </details>
-      <p class="result" id="result-manual" role="status"></p>
+      <p id="result-manual" role="status"></p>
       <p id="location-manual"></p>
       <p><a id="details-manual" hidden>Details</a></p>
     </section>
 
-    <p id="meta" class="muted"></p>
+    <p id="meta"></p>
 
     <script>
       const BITS = { 4: 32, 6: 128 };
@@ -443,9 +421,9 @@
 
       // Each section ("v4", "v6", "manual") has elements named
       // result-<section>, location-<section>, and details-<section>.
-      function showResult(section, status, message, location = "") {
+      function showResult(section, className, message, location = "") {
         const result = document.getElementById(`result-${section}`);
-        result.className = `result ${status}`;
+        result.className = className;
         result.textContent = message;
         document.getElementById(`location-${section}`).textContent = location;
       }
@@ -500,7 +478,7 @@
 
         showResult(
           section,
-          "yes",
+          "",
           `Yes. ${address} is an iCloud Private Relay address (${match.cidr}).`,
           `Relay location: ${formatLocation(match)}`
         );

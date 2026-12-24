@@ -34,20 +34,14 @@
       button {
         margin: 0.125rem 0;
       }
-      .muted {
-        opacity: 0.7;
-      }
       .problem {
         color: light-dark(firebrick, lightcoral);
       }
       .warning {
         color: light-dark(#a35200, orange);
       }
-      dt {
-        opacity: 0.7;
-      }
       dd {
-        margin: 0 0 0.75rem;
+        margin-bottom: 0.75rem;
       }
     </style>
   </head>
@@ -64,7 +58,7 @@
       <button>Explain</button>
     </form>
     <p>
-      <span class="muted">Examples:</span>
+      Examples:
       <a href="?cron=30+9+*+*+1-5">30 9 * * 1-5</a>
       &middot;
       <a href="?cron=*/15+*+*+*+*">*/15 * * * *</a>
@@ -265,13 +259,13 @@
         for (const run of runs) {
           const item = addElement(runList, "li", formatRun(run));
           if (run.timeZoneId !== localZone) {
-            addElement(item, "div", `${formatRun(run.withTimeZone(localZone))} your time`, "muted");
+            addElement(item, "div", `${formatRun(run.withTimeZone(localZone))} your time`);
           }
         }
         if (runs.length < RUN_COUNT) {
           addElement(results, "p", `No more in the next ${MAX_YEARS_AHEAD} years.`);
         }
-        addElement(results, "p", "Some systems treat times that a clock change skips or repeats differently.", "muted");
+        addElement(results, "p", "Some systems treat times that a clock change skips or repeats differently.");
       }
 
       // Describes a time zone in the visitor's language, like "New York, Eastern
