@@ -67,6 +67,7 @@
         <button type="button" data-example="example.com/page?utm_source=newsletter">Without https://</button>
         <button type="button" data-example="example.com/login?next=https://other.example/page">Link inside a link</button>
         <button type="button" data-example="mailto:someone@example.com">Email link</button>
+        <button type="button" data-example="sms:55501">Text message link</button>
         <button type="button" data-example="See https://example.com/">Invalid: text around a link</button>
         <button type="button" data-example="hello">Invalid: not a link</button>
         <button type="button" data-example="42">Invalid: a number</button>
@@ -704,8 +705,9 @@
       // ".", but it's left out so "example.com:8080" reads as a host and port.
       // (?!...) rules out a match followed by a port, up to five digits that
       // end the text or come before "/", "?" or "#", so "localhost:8080" is
-      // a host and port too.
-      const SCHEME = /^([a-z][a-z0-9+-]*):(?!\d{1,5}(?:[/?#]|$))/i;
+      // a host and port too. Short phone numbers look the same, so "tel" and "sms"
+      // are always schemes.
+      const SCHEME = /^(tel|sms|[a-z][a-z0-9+-]*(?!:\d{1,5}(?:[/?#]|$))):/i;
 
       // The text has to be a link and nothing else. "https://" is added to a
       // bare link like "example.com/page". Returns null unless the result is
