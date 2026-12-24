@@ -255,9 +255,8 @@
       //   https://mail.google.com/mail/u/0/#inbox
       //   → https://mail.google.com/mail/#inbox
 
-      // Gmail's email IDs: the long kind Gmail shows today is 20 or more
-      // letters with no vowels, and the older short kind is 15 or 16 hex
-      // digits.
+      // Gmail has two kinds of email ID: a long one, of letters with no
+      // vowels, and a short one, in hex.
       const GMAIL_LONG_ID = /^[BCDFGHJKLMNPQRSTVWXZbcdfghjklmnpqrstvwxz]{20,}$/;
       const GMAIL_SHORT_ID = /^[0-9a-f]{15,16}$/i;
 

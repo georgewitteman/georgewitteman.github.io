@@ -106,10 +106,10 @@
 
     <script>
       // Any DNS-over-HTTPS server (RFC 8484) that allows requests from web
-      // pages (CORS) works; AdGuard and Mullvad, for example, don't. These
-      // are offered as examples, and the first is used when none is given.
-      // Each is the provider's unfiltered server, since filtering ones
-      // answer blocked names with fake records.
+      // pages (CORS) works, but not all do. These are offered as examples,
+      // and the first is used when none is given. Each is the provider's
+      // unfiltered server, since filtering ones answer blocked names with
+      // fake records.
       const SERVER_EXAMPLES = [
         { name: "Cloudflare", url: "https://cloudflare-dns.com/dns-query" },
         { name: "Google", url: "https://dns.google/dns-query" },
@@ -144,6 +144,7 @@
         { name: "HINFO", number: 13, description: "Host hardware and operating system." },
       ];
 
+      // Response codes, from RFC 1035 section 4.1.1 and RFC 6891 section 9.
       const STATUS_NAMES = {
         0: "NOERROR",
         1: "FORMERR (the request was malformed)",
@@ -316,7 +317,8 @@
           return null;
         }
         const [primary, mailbox, serial, refresh, retry, expire, minimum] = fields;
-        // The mailbox is written as a name: the first unescaped dot is the @.
+        // The mailbox is written as a name: the first unescaped dot is the @
+        // (RFC 1035 section 8).
         // In the pattern, (?:[^.\\]|\\.)* skips escaped characters like "\.".
         const email = withoutTrailingDot(mailbox)
           .replace(/^((?:[^.\\]|\\.)*)\./, "$1@")
@@ -402,7 +404,8 @@
       const TYPE_OPT = 41;
       const OPTION_EXTENDED_ERROR = 15;
 
-      // Extended DNS error codes (RFC 8914), which explain failures.
+      // Extended DNS errors, which explain failures, in order of their codes
+      // (RFC 8914 section 4).
       const EXTENDED_ERROR_NAMES = [
         "Other error", "Unsupported DNSKEY algorithm", "Unsupported DS digest type",
         "Stale answer", "Forged answer", "DNSSEC indeterminate", "DNSSEC bogus",
@@ -413,13 +416,13 @@
         "No reachable authority", "Network error", "Invalid data",
       ];
 
-      // The extended error codes that mean DNSSEC validation failed: 1, 2
-      // and 5 to 12 from RFC 8914, and 27 (unsupported NSEC3 iterations)
-      // from RFC 9276. Codes 3 (stale answer) and 4 (forged answer) sit in
-      // the same range but aren't about DNSSEC.
+      // The extended errors that mean DNSSEC validation failed. The last is
+      // from RFC 9276 section 6 (unsupported NSEC3 iterations). The gap skips
+      // stale and forged answers, which aren't about DNSSEC.
       const DNSSEC_ERROR_CODES = [1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 27];
 
-      // Key names for HTTPS and SVCB parameters (RFC 9460).
+      // Names of HTTPS and SVCB parameters, in order of their key numbers.
+      // They're from RFC 9460 section 14.3.2, except ech, from RFC 9848.
       const SERVICE_PARAM_NAMES = [
         "mandatory", "alpn", "no-default-alpn", "port", "ipv4hint", "ech", "ipv6hint",
       ];
@@ -445,30 +448,32 @@
         return bytes;
       }
 
-      // A binary DNS message (RFC 1035), the same kind DNS has always sent,
-      // which DNS-over-HTTPS carries as is (RFC 8484).
+      // A binary DNS message (RFC 1035 section 4), the same kind DNS has
+      // always sent, which DNS-over-HTTPS carries as is (RFC 8484 section 6).
       function buildQuery(name, typeNumber, checkingDisabled) {
         let flags = FLAG_RECURSION_DESIRED | FLAG_AUTHENTIC_DATA;
         if (checkingDisabled) {
           flags |= FLAG_CHECKING_DISABLED;
         }
         return new Uint8Array([
-          // Header: a message ID of 0 (RFC 8484 asks for 0, so answers
-          // cache well), the flags, then the number of questions (1),
+          // Header: a message ID of 0 (RFC 8484 section 4.1 asks for 0, so
+          // answers cache well), the flags, then the number of questions (1),
           // answers (0), authority records (0) and additional records (1).
           0, 0, flags >> 8, flags & 0xff, 0, 1, 0, 0, 0, 0, 0, 1,
 
           // The question: the name, the record type, then class 1 (IN).
           ...encodeName(name), typeNumber >> 8, typeNumber & 0xff, 0, 1,
 
-          // An OPT record (RFC 6891), which lets the server send extended
-          // errors: the root name (0), type 41, a 4096-byte size limit, then
-          // the DO bit (0x80), which asks for DNSSEC, and no options.
+          // An OPT record (RFC 6891 section 6.1), which lets the server send
+          // extended errors: the root name (0), type 41, a 4096-byte size
+          // limit, then the DO bit (0x80), which asks for DNSSEC, and no
+          // options.
           0, 0, TYPE_OPT, 0x10, 0x00, 0, 0, 0x80, 0, 0, 0,
         ]);
       }
 
-      // RFC 8484 sends the query in ?dns= as URL-safe base64, without "=".
+      // The query goes in ?dns= as URL-safe Base64, without "=" (RFC 8484
+      // section 6).
       function toBase64Url(bytes) {
         return toBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
       }
@@ -547,6 +552,8 @@
           while (true) {
             const reader = new MessageReader(this.view, position, this.view.byteLength);
             const length = reader.uint8();
+            // The name's own bytes end at its zero byte or its first pointer.
+            // Reading them with bytes() moves this reader past them.
             if (length === 0) {
               if (jumps === 0) {
                 this.bytes(position + 1 - this.position);
@@ -620,8 +627,9 @@
         return Array.from(bytes).join(".");
       }
 
-      // Writes an IPv6 address the short way (RFC 5952): groups without
-      // leading zeros, and the longest run of two or more zero groups as "::".
+      // Writes an IPv6 address the short way (RFC 5952 section 4): groups
+      // without leading zeros, and the longest run of two or more zero groups
+      // as "::".
       function formatIpv6(bytes) {
         // IPv4-mapped addresses (::ffff:0:0/96) end in the IPv4 address
         // (RFC 5952 section 5).
@@ -635,6 +643,8 @@
           groups.push((bytes[i] * 256 + bytes[i + 1]).toString(16));
         }
 
+        // Find the longest run of zero groups. The loop goes one past the last
+        // group, to finish a run that reaches the end.
         let bestStart = -1;
         let bestLength = 1;
         let runStart = -1;
@@ -661,7 +671,8 @@
       }
 
       // LOC sizes and precisions are one byte: the top four bits are a
-      // digit and the bottom four a power of ten, giving centimeters.
+      // digit and the bottom four a power of ten, giving centimeters (RFC
+      // 1876 section 2, like the rest of LOC).
       function formatLocSize(byte) {
         const centimeters = (byte >> 4) * 10 ** (byte & 0x0f);
         return formatMeters(centimeters);
@@ -709,7 +720,9 @@
         ].join(" ");
       }
 
-      // Parameters are a key number, a length, then the value.
+      // Parameters are a key number, a length, then the value. What's in the
+      // value depends on the key. The numbers below are positions in
+      // SERVICE_PARAM_NAMES.
       function formatServiceParams(reader) {
         const params = [];
         while (!reader.atEnd()) {
@@ -811,8 +824,8 @@
         HINFO: (reader) => quoted(reader.characterString()) + " " + quoted(reader.characterString()),
       };
 
-      // Falls back to the generic form for unknown data (RFC 3597):
-      // \# then the length and the bytes in hex.
+      // Falls back to the generic form for unknown data (RFC 3597 section
+      // 5): \# then the length and the bytes in hex.
       function formatData(view, recordType, start, length) {
         const formatter = DATA_FORMATTERS[recordType.name];
         if (formatter) {
