@@ -57,6 +57,7 @@
         <button type="button" data-example="&#x1f469;&#x200d;&#x1f4bb;">Emoji made of parts</button>
         <button type="button" data-example="photo&#x202e;gnp.exe">Reversed direction</button>
         <button type="button" data-example="2030&#x2013;2040">Long dash</button>
+        <button type="button" data-example="&#x6dd;">Visible formatting character</button>
       </p>
     </details>
     <p id="summary" role="status"></p>
@@ -84,7 +85,7 @@
       // The types of characters. \p{...} matches a Unicode property, which the
       // browser knows for every character. The first match wins.
       const CHARACTER_TYPES = [
-        [/\p{Control}|\p{Format}|\p{Default_Ignorable_Code_Point}/u, "invisible"],
+        [/\p{Control}|\p{Default_Ignorable_Code_Point}/u, "invisible"],
         [/\p{Separator}/u, "space or line break"],
         [/\p{Mark}/u, "mark on the character before it"],
         [/\p{Letter}/u, "letter"],
