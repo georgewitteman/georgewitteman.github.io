@@ -109,11 +109,18 @@
 
       function showTime(timeText, zone) {
         let originalTime;
+        let earlierTime;
+        let laterTime;
         try {
           // The link holds the local time and zone rather than a UTC time, so
           // "3 PM in Chicago" stays right even if Chicago's rules change. A
           // time skipped by a clock change moves later by the size of the skip.
-          originalTime = Temporal.PlainDateTime.from(timeText).toZonedDateTime(zone);
+          const localTime = Temporal.PlainDateTime.from(timeText);
+          originalTime = localTime.toZonedDateTime(zone);
+
+          // These two only differ for a time that a clock change skips or repeats.
+          earlierTime = localTime.toZonedDateTime(zone, { disambiguation: "earlier" });
+          laterTime = localTime.toZonedDateTime(zone, { disambiguation: "later" });
         } catch {
           addElement(results, "p", "That link's time or time zone isn't valid. Time zones need to be names like America/Chicago.", "problem");
           return;
@@ -126,6 +133,14 @@
         // Asia/Calcutta.
         if (!originalTime.equals(originalTime.withTimeZone(localZone))) {
           addTime(list, `Original time (${originalTime.timeZoneId})`, originalTime);
+        }
+        if (!earlierTime.equals(laterTime)) {
+          // A repeated time reads the same both times. A skipped one can't.
+          const isRepeated = earlierTime.toPlainDateTime().equals(laterTime.toPlainDateTime());
+          const note = isRepeated
+            ? `The time in this link happens twice in ${originalTime.timeZoneId}, because clocks move back. This is the first one.`
+            : `The time in this link doesn't exist in ${originalTime.timeZoneId}, because clocks move forward past it. This is that much later.`;
+          addElement(results, "p", note);
         }
         addElement(results, "p", "To share this time, send someone this page's address.");
       }
