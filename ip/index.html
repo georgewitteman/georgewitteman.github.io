@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>IP address breakdown</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        max-width: 40rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      /* Form controls default to a smaller font. Match the page instead,
+         which also stops iOS Safari zooming in on focus (it zooms below 16px). */
+      input,
+      button {
+        font: inherit;
+      }
+      .row {
+        display: flex;
+        gap: 0.5rem;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        padding: 0.25rem 0.5rem;
+      }
+      dt {
+        opacity: 0.7;
+      }
+      /* Small enough that a full IPv6 address fits on one line on a phone. */
+      dd {
+        margin: 0 0 0.75rem;
+        font-family: ui-monospace, monospace;
+        font-size: 0.875rem;
+        overflow-wrap: anywhere;
+      }
+      /* Lines of binary only break between groups. */
+      .group {
+        display: inline-block;
+      }
+      .muted {
+        opacity: 0.7;
+      }
+      .problem {
+        color: light-dark(firebrick, lightcoral);
+      }
+    </style>
+  </head>
+  <body>
+    <p><a href="../">&larr; Home</a></p>
+    <h1>IP address breakdown</h1>
+    <p>Enter an IPv4 or IPv6 address, or a range like <code>192.0.2.0/24</code>.</p>
+
+    <!-- With no script involved, submitting loads this page again with ?ip=
+         in its address, so links, Back, and reloading all work. -->
+    <form class="row">
+      <input id="ip" name="ip" required aria-label="IP address or range" placeholder="e.g. 192.0.2.130/24" inputmode="url" enterkeyhint="go" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
+      <button>Show</button>
+    </form>
+    <p>
+      <span class="muted">Examples:</span>
+      <a href="?ip=192.0.2.130/24">IPv4</a>
+      &middot;
+      <a href="?ip=2001:db8:1234:5678::1/48">IPv6</a>
+    </p>
+
+    <div id="results"></div>
+
+    <script>
+      const BITS = { 4: 32, 6: 128 };
+
+      // Ranges set aside for a purpose. The first match wins, so a range
+      // inside another one comes before it.
+      const SPECIAL_RANGES = [
+        ["0.0.0.0/8", "This network (0.0.0.0 means any address)"],
+        ["10.0.0.0/8", "Private network"],
+        ["100.64.0.0/10", "Shared by an internet provider's customers (CGNAT)"],
+        ["127.0.0.0/8", "Loopback (this device)"],
+        ["169.254.0.0/16", "Link-local (self-assigned, local network only)"],
+        ["172.16.0.0/12", "Private network"],
+        ["192.0.0.0/24", "Reserved for internet protocols"],
+        ["192.0.2.0/24", "Documentation examples"],
+        ["192.168.0.0/16", "Private network"],
+        ["198.18.0.0/15", "Network benchmarking"],
+        ["198.51.100.0/24", "Documentation examples"],
+        ["203.0.113.0/24", "Documentation examples"],
+        ["224.0.0.0/4", "Multicast"],
+        ["255.255.255.255/32", "Broadcast (everyone on the local network)"],
+        ["240.0.0.0/4", "Reserved"],
+        ["0.0.0.0/0", "Public"],
+        ["::/128", "Unspecified (any address)"],
+        ["::1/128", "Loopback (this device)"],
+        ["::ffff:0:0/96", "IPv4 address written as IPv6"],
+        ["64:ff9b::/96", "IPv4 address reached from IPv6 (NAT64)"],
+        ["2001::/32", "Teredo tunnel"],
+        ["2001:db8::/32", "Documentation examples"],
+        ["2002::/16", "6to4 tunnel"],
+        ["3fff::/20", "Documentation examples"],
+        ["2000::/3", "Public"],
+        ["fc00::/7", "Private network (unique local)"],
+        ["fe80::/10", "Link-local (local network only)"],
+        ["ff00::/8", "Multicast"],
+        ["::/0", "Reserved"],
+      ];
+
+      // Ranges whose last 32 bits are an IPv4 address.
+      const IPV4_INSIDE_RANGES = ["::ffff:0:0/96", "64:ff9b::/96"];
+
+      // Returns the address as a BigInt, or null.
+      function parseIpv4(text) {
+        const parts = text.split(".");
+        if (parts.length !== 4) {
+          return null;
+        }
+
+        let value = 0n;
+        for (const part of parts) {
+          // "0", or up to three digits without a leading zero. Some tools
+          // read "010" as octal (8), so it would be ambiguous.
+          if (!/^(0|[1-9]\d{0,2})$/.test(part) || Number(part) > 255) {
+            return null;
+          }
+          value = value * 256n + BigInt(part);
+        }
+        return value;
+      }
+
+      // Returns the address as a BigInt, or null. The browser's URL parser
+      // does the checking, and writes the address in its shortest form.
+      function parseIpv6(text) {
+        if (!/^[0-9a-f:.]+$/i.test(text)) {
+          return null;
+        }
+        let shortest;
+        try {
+          shortest = new URL(`http://[${text}]`).hostname.slice(1, -1);
+        } catch {
+          return null;
+        }
+
+        // "::" stands for as many zero groups as it takes to make eight.
+        const [head, tail = ""] = shortest.split("::");
+        const headGroups = head.split(":").filter(Boolean);
+        const tailGroups = tail.split(":").filter(Boolean);
+        const zeros = Array(8 - headGroups.length - tailGroups.length).fill("0");
+        const groups = [...headGroups, ...zeros, ...tailGroups];
+        return BigInt("0x" + groups.map((group) => group.padStart(4, "0")).join(""));
+      }
+
+      // Returns { version, value, prefixLength }, or null. prefixLength is
+      // null for a single address.
+      function parseInput(text) {
+        const [address, prefixText, ...extra] = text.trim().split("/");
+        if (extra.length > 0) {
+          return null;
+        }
+
+        let version = 4;
+        let value = parseIpv4(address);
+        if (value === null) {
+          version = 6;
+          value = parseIpv6(address);
+        }
+        if (value === null) {
+          return null;
+        }
+
+        if (prefixText === undefined) {
+          return { version, value, prefixLength: null };
+        }
+        if (!/^\d{1,3}$/.test(prefixText) || Number(prefixText) > BITS[version]) {
+          return null;
+        }
+        return { version, value, prefixLength: Number(prefixText) };
+      }
+
+      // Splits text into equal pieces, e.g. "c0000201" by 2 is c0, 00, 02, 01.
+      function splitEvery(text, length) {
+        const pieces = [];
+        for (let i = 0; i < text.length; i += length) {
+          pieces.push(text.slice(i, i + length));
+        }
+        return pieces;
+      }
+
+      // The address in a number base, with its leading zeros. Each digit
+      // holds one bit in binary (2) and four in hex (16).
+      function toDigits(version, value, base) {
+        const bitsPerDigit = base === 16 ? 4 : 1;
+        return value.toString(base).padStart(BITS[version] / bitsPerDigit, "0");
+      }
+
+      function formatFullIpv6(value) {
+        return splitEvery(toDigits(6, value, 16), 4).join(":");
+      }
+
+      function formatAddress(version, value) {
+        if (version === 4) {
+          return splitEvery(toDigits(4, value, 16), 2).map((byte) => parseInt(byte, 16)).join(".");
+        }
+        return new URL(`http://[${formatFullIpv6(value)}]`).hostname.slice(1, -1);
+      }
+
+      // The first and last address of the range that contains `value`.
+      function rangeEnds(version, value, prefixLength) {
+        const hostBits = BigInt(BITS[version] - prefixLength);
+        const first = (value >> hostBits) << hostBits;
+        const last = first + (1n << hostBits) - 1n;
+        return { first, last };
+      }
+
+      function isInRange(version, value, rangeText) {
+        const range = parseInput(rangeText);
+        if (range.version !== version) {
+          return false;
+        }
+        const { first, last } = rangeEnds(version, range.value, range.prefixLength);
+        return value >= first && value <= last;
+      }
+
+      // The name that holds an address's hostname in DNS: the address
+      // backwards, by byte for IPv4 and by hex digit for IPv6.
+      function reverseName(version, value) {
+        if (version === 4) {
+          return formatAddress(4, value).split(".").reverse().join(".") + ".in-addr.arpa";
+        }
+        return toDigits(6, value, 16).split("").reverse().join(".") + ".ip6.arpa";
+      }
+
+      const results = document.getElementById("results");
+
+      function addElement(parent, tag, text = "", className = "") {
+        const child = document.createElement(tag);
+        child.textContent = text;
+        child.className = className;
+        parent.append(child);
+        return child;
+      }
+
+      function addLink(parent, text, href) {
+        addElement(parent, "a", text).href = href;
+      }
+
+      // Adds a labeled value to a list, and returns the value's element.
+      function addRow(list, label, text) {
+        addElement(list, "dt", label);
+        return addElement(list, "dd", text);
+      }
+
+      function showRange({ version, value, prefixLength }) {
+        const { first, last } = rangeEnds(version, value, prefixLength);
+        const hostBits = BITS[version] - prefixLength;
+
+        addElement(results, "h2", "Range");
+        const list = addElement(results, "dl");
+        addRow(list, "CIDR", `${formatAddress(version, first)}/${prefixLength}`);
+        addRow(list, "First address", formatAddress(version, first));
+        addRow(list, "Last address", formatAddress(version, last));
+        addRow(list, "Number of addresses", `${(1n << BigInt(hostBits)).toLocaleString()} (2^${hostBits})`);
+        if (version === 4) {
+          const { first: netmask } = rangeEnds(4, 2n ** 32n - 1n, prefixLength);
+          addRow(list, "Netmask", formatAddress(4, netmask));
+        }
+      }
+
+      // Shows the bits in the groups the address is written in. In a range,
+      // the network part is bold and the rest is faded.
+      function showBinary(list, { version, value, prefixLength }) {
+        const groupLength = version === 4 ? 8 : 16;
+        const separator = version === 4 ? "." : ":";
+        const groups = splitEvery(toDigits(version, value, 2), groupLength);
+        const row = addRow(list, "Binary");
+
+        groups.forEach((bits, index) => {
+          const group = addElement(row, "span", "", "group");
+          if (prefixLength === null) {
+            group.append(bits);
+          } else {
+            // slice() can't be given a negative length, which would count
+            // from the end instead.
+            const networkBits = Math.max(0, prefixLength - index * groupLength);
+            addElement(group, "strong", bits.slice(0, networkBits));
+            addElement(group, "span", bits.slice(networkBits), "muted");
+          }
+          if (index < groups.length - 1) {
+            group.append(separator);
+          }
+        });
+
+        if (prefixLength !== null) {
+          addElement(results, "p", `In binary, the bold bits are the network (the /${prefixLength}) and the faded bits are the address within it.`, "muted");
+        }
+      }
+
+      function showAddress(input) {
+        const { version, value } = input;
+        const address = formatAddress(version, value);
+        const [, type] = SPECIAL_RANGES.find(([range]) => isInRange(version, value, range));
+
+        addElement(results, "h2", "Address");
+        const links = addElement(results, "p");
+        const query = encodeURIComponent(address);
+        addLink(links, "Reverse DNS", `../dns/?q=${query}`);
+        links.append(" \u00b7 ");
+        addLink(links, "Private Relay check", `../icloud-private-relay/?ip=${query}`);
+        links.append(" \u00b7 ");
+        addLink(links, "WHOIS", `https://bgp.he.net/ip/${query}`);
+
+        const list = addElement(results, "dl");
+        addRow(list, `IPv${version} address`, address);
+        if (version === 6) {
+          addRow(list, "In full", formatFullIpv6(value));
+        }
+        addRow(list, "Type", type);
+        if (IPV4_INSIDE_RANGES.some((range) => isInRange(version, value, range))) {
+          const ipv4 = formatAddress(4, value & 0xffffffffn);
+          const row = addRow(list, "IPv4 address inside");
+          addLink(row, ipv4, `?ip=${ipv4}`);
+        }
+        addRow(list, "Hex", "0x" + toDigits(version, value, 16));
+        addRow(list, "Decimal", value.toString());
+        addRow(list, "Reverse DNS name", reverseName(version, value));
+        showBinary(list, input);
+      }
+
+      const text = (new URLSearchParams(location.search).get("ip") ?? "").trim();
+      const ipInput = document.getElementById("ip");
+      ipInput.value = text;
+
+      if (text === "") {
+        ipInput.focus();
+      } else {
+        // The address in the title tells history entries apart.
+        document.title = `${text} \u2013 IP address breakdown`;
+
+        const input = parseInput(text);
+        if (input === null) {
+          addElement(results, "p", "That doesn't look like an IP address or range.", "problem");
+        } else {
+          if (input.prefixLength !== null) {
+            showRange(input);
+          }
+          showAddress(input);
+        }
+      }
+    </script>
+  </body>
+</html>
