@@ -322,12 +322,12 @@
         flight.querySelector(".remove").addEventListener("click", () => {
           flight.remove();
           renumberFlights();
-          saveDraft();
+          formChanged();
         });
 
         flightsContainer.append(flight);
         renumberFlights();
-        saveDraft();
+        formChanged();
       }
 
       // The form is kept in this browser's local storage, so switching to
@@ -408,16 +408,20 @@
         }
       }
 
-      // Anything typed or chosen in the form is saved.
-      form.addEventListener("input", saveDraft);
-      form.addEventListener("change", saveDraft);
+      // Saves the form, and hides the last file made since it's out of date.
+      function formChanged() {
+        output.hidden = true;
+        saveDraft();
+      }
+
+      form.addEventListener("input", formChanged);
+      form.addEventListener("change", formChanged);
 
       document.getElementById("start-over").addEventListener("click", () => {
         clearDraft();
         flightsContainer.replaceChildren();
         document.getElementById("confirmation").value = "";
         errorMessage.hidden = true;
-        output.hidden = true;
         addFlight("", "", "", "");
       });
 
