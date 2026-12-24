@@ -67,9 +67,22 @@
 
     <p>
       <span class="muted">Examples:</span>
-      <button id="one-step-example" type="button">3:30 on high</button>
-      <button id="two-step-example" type="button">4:00 on high, then 2:00 at 50%</button>
+      <button type="button" data-example="330 10">3:30 on high</button>
+      <button type="button" data-example="400 10, 200 5">4:00 on high, then 2:00 at 50%</button>
     </p>
+    <details>
+      <summary>More examples</summary>
+      <p>
+        <button type="button" data-example="90 10">90 seconds typed as 0:90</button>
+        <button type="button" data-example="1000 3">10:00 at 30%</button>
+        <button type="button" data-example="300 10, 500 5, 130 10">Three steps</button>
+        <button type="button" data-example="9999 10">Longest time</button>
+        <button type="button" data-example="1 10">Shortest time</button>
+        <button type="button" data-example="300 10" data-watts="700">3:00 on a 700 W box</button>
+        <button type="button" data-example="300 10" data-watts="1500">3:00 on a 1500 W box</button>
+        <button type="button" data-example="100 1" data-watts="500">1:00 at 10% on a 500 W box</button>
+      </p>
+    </details>
 
     <p class="muted">
       Food heats about in proportion to wattage &times; time. Power level 5
@@ -235,22 +248,20 @@
         addStep().focus();
       });
 
-      // Replaces the steps. Each one is { digits, power }, as typed and chosen.
-      function showExample(exampleSteps) {
-        stepsContainer.replaceChildren();
-        for (const { digits, power } of exampleSteps) {
-          addStep().value = formatDigits(digits);
-          stepsContainer.lastElementChild.querySelector(".power").value = power;
-        }
-        update();
+      // Each example lists its steps as the digits typed and the power level, so
+      // "400 10, 200 5" is 4:00 at 100% and then 2:00 at 50%.
+      for (const button of document.querySelectorAll("[data-example]")) {
+        button.addEventListener("click", () => {
+          boxWattsSelect.value = button.dataset.watts ?? "1100";
+          stepsContainer.replaceChildren();
+          for (const step of button.dataset.example.split(", ")) {
+            const [digits, power] = step.split(" ");
+            addStep().value = formatDigits(digits);
+            stepsContainer.lastElementChild.querySelector(".power").value = power;
+          }
+          update();
+        });
       }
-
-      document.getElementById("one-step-example").addEventListener("click", () => {
-        showExample([{ digits: "330", power: "10" }]);
-      });
-      document.getElementById("two-step-example").addEventListener("click", () => {
-        showExample([{ digits: "400", power: "10" }, { digits: "200", power: "5" }]);
-      });
 
       addStep().focus();
     </script>

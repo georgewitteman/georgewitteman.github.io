@@ -56,6 +56,23 @@
       &middot;
       <a href="?cron=*/15+*+*+*+*">*/15 * * * *</a>
     </p>
+    <details>
+      <summary>More examples</summary>
+      <ul>
+        <li><a href="?cron=*+*+*+*+*">* * * * * (every minute)</a></li>
+        <li><a href="?cron=0+9-17+*+*+*">0 9-17 * * * (hourly from 9 to 5)</a></li>
+        <li><a href="?cron=0+10+*+*+SAT,SUN">0 10 * * SAT,SUN (weekends, by name)</a></li>
+        <li><a href="?cron=0+0+1+*+*">0 0 1 * * (first of the month)</a></li>
+        <li><a href="?cron=0+0+1+*/3+*">0 0 1 */3 * (every three months)</a></li>
+        <li><a href="?cron=0+0+13+*+5">0 0 13 * 5 (the 13th or a Friday)</a></li>
+        <li><a href="?cron=0+0+29+2+*">0 0 29 2 * (only on February 29)</a></li>
+        <li><a href="?cron=30+2+10+3+*&amp;zone=America/New_York">30 2 10 3 * (skipped by a clock change)</a></li>
+        <li><a href="?cron=0+0+31+2+*">0 0 31 2 * (never)</a></li>
+        <li><a href="?cron=60+*+*+*+*">60 * * * * (invalid: minute 60)</a></li>
+        <li><a href="?cron=0+30+9+*+*+1">0 30 9 * * 1 (invalid: six fields)</a></li>
+        <li><a href="?cron=@daily">@daily (invalid: not standard cron)</a></li>
+      </ul>
+    </details>
 
     <div id="results"></div>
 

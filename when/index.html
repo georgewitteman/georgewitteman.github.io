@@ -77,6 +77,18 @@
       &middot;
       <a href="?time=2030-03-17T18:30&amp;zone=Asia/Tokyo">6:30 PM in Tokyo</a>
     </p>
+    <details>
+      <summary>More examples</summary>
+      <ul>
+        <li><a href="?time=2030-03-17T12:00&amp;zone=UTC">Noon UTC</a></li>
+        <li><a href="?time=2030-03-17T09:00&amp;zone=Asia/Kolkata">A zone with a half hour, in India</a></li>
+        <li><a href="?time=2030-03-17T09:00&amp;zone=Pacific/Kiritimati">A zone that can be a day ahead, in Kiribati</a></li>
+        <li><a href="?time=2030-03-10T02:30&amp;zone=America/New_York">A time skipped by a clock change</a></li>
+        <li><a href="?time=2030-11-03T01:30&amp;zone=America/New_York">A time repeated by a clock change</a></li>
+        <li><a href="?time=2030-03-17T09:00&amp;zone=Mars/Base">Invalid: unknown time zone</a></li>
+        <li><a href="?time=2030-02-30T09:00&amp;zone=UTC">Invalid: February 30</a></li>
+      </ul>
+    </details>
 
     <script>
       const results = document.getElementById("results");

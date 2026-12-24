@@ -36,7 +36,29 @@
     <h1>Text inspector</h1>
     <p>Paste text to find characters that aren't on a standard US keyboard, including invisible ones. It never leaves this page.</p>
     <textarea id="input" rows="5" aria-label="Text to inspect" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" autofocus></textarea>
-    <p id="examples"><span class="muted">Examples:</span></p>
+    <!-- Unusual characters are written as &#x codes, since they're invisible or
+         easy to mix up with keyboard ones. -->
+    <p>
+      <span class="muted">Examples:</span>
+      <button type="button" data-example="ex&#x430;mple.com">Lookalike letter</button>
+      <button type="button" data-example="Hello&#x200b; world">Invisible character</button>
+      <button type="button" data-example="&#x201c;It&#x2019;s here&#x201d;">Curly quotes</button>
+    </p>
+    <details>
+      <summary>More examples</summary>
+      <p>
+        <button type="button" data-example="Hello, world!">Only keyboard characters</button>
+        <button type="button" data-example="&#x41f;&#x440;&#x438;&#x432;&#x435;&#x442;">Another alphabet</button>
+        <button type="button" data-example="&#x1d407;&#x1d41e;&#x1d425;&#x1d425;&#x1d428;">Styled letters</button>
+        <button type="button" data-example="example.com&#x2215;login">Lookalike slash</button>
+        <button type="button" data-example="caf&#xe9;">Accented letter</button>
+        <button type="button" data-example="cafe&#x301;">Separate accent</button>
+        <button type="button" data-example="10&#xa0;km">Non-breaking space</button>
+        <button type="button" data-example="&#x1f469;&#x200d;&#x1f4bb;">Emoji made of parts</button>
+        <button type="button" data-example="photo&#x202e;gnp.exe">Reversed direction</button>
+        <button type="button" data-example="2030&#x2013;2040">Long dash</button>
+      </p>
+    </details>
     <p id="summary" role="status"></p>
     <ul id="findings"></ul>
     <table id="characters" hidden>
@@ -69,14 +91,6 @@
         [/\p{Number}/u, "number"],
         [/\p{Punctuation}/u, "punctuation"],
         [/\p{Symbol}/u, "symbol"],
-      ];
-
-      // Written as \u codes because the characters are invisible or easy to mix
-      // up with keyboard ones.
-      const EXAMPLES = [
-        { name: "Lookalike letter", text: "ex\u0430mple.com" },
-        { name: "Invisible character", text: "Hello\u200b world" },
-        { name: "Curly quotes", text: "\u201cIt\u2019s here\u201d" },
       ];
 
       // The visible keyboard characters run from "!" to "~" in Unicode.
@@ -162,13 +176,9 @@
         inspect(input.value);
       });
 
-      for (const example of EXAMPLES) {
-        const examples = document.getElementById("examples");
-        examples.append(" ");
-        const button = addElement(examples, "button", example.name);
-        button.type = "button";
+      for (const button of document.querySelectorAll("[data-example]")) {
         button.addEventListener("click", () => {
-          input.value = example.text;
+          input.value = button.dataset.example;
           inspect(input.value);
         });
       }

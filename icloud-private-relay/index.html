@@ -60,6 +60,18 @@
         <button type="button" data-example="172.224.226.1">172.224.226.1</button>
         <button type="button" data-example="192.0.2.1">192.0.2.1</button>
       </p>
+      <details>
+        <summary>More examples</summary>
+        <p>
+          <button type="button" data-example="2a02:26f7:b000:4000::1">IPv6 in the list</button>
+          <button type="button" data-example="::ffff:172.224.226.1">IPv4 written as IPv6</button>
+          <button type="button" data-example="fe80::1%eth0">Local network address</button>
+          <button type="button" data-example="192.168.1.1">Private address</button>
+          <button type="button" data-example="256.1.1.1">Invalid: over 255</button>
+          <button type="button" data-example="172.224.226.0/27">Invalid: a range</button>
+          <button type="button" data-example="hello">Invalid: not an address</button>
+        </p>
+      </details>
       <p class="result" id="result-manual" role="status"></p>
       <p id="location-manual"></p>
       <p><a id="details-manual" hidden>Details</a></p>

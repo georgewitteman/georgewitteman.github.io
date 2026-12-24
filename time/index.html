@@ -58,6 +58,26 @@
       &middot;
       <a href="?t=2030-03-17T17:46Z">2030-03-17T17:46Z</a>
     </p>
+    <details>
+      <summary>More examples</summary>
+      <ul>
+        <li><a href="?t=1900000000123">Milliseconds</a></li>
+        <li><a href="?t=1900000000123456">Microseconds</a></li>
+        <li><a href="?t=1900000000123456789">Nanoseconds</a></li>
+        <li><a href="?t=1900000000.5">A fraction of a second</a></li>
+        <li><a href="?t=-1">Before 1970</a></li>
+        <li><a href="?t=2030-03-17">Only a date</a></li>
+        <li><a href="?t=2030-03-17T12:46-05:00">With a UTC offset</a></li>
+        <li><a href="?t=2030-03-17T12:46%5BAmerica/Chicago%5D">With a time zone</a></li>
+        <li><a href="?t=2030-03-10T02:30%5BAmerica/New_York%5D">A time skipped by a clock change</a></li>
+        <li><a href="?t=1900000000&amp;zone=Asia/Tokyo">Also in Tokyo</a></li>
+        <li><a href="?t=8640000000000000000000">The latest time possible</a></li>
+        <li><a href="?t=2030-02-30">Invalid: February 30</a></li>
+        <li><a href="?t=2030-03-17T12:46%5BMars/Base%5D">Invalid: unknown time zone</a></li>
+        <li><a href="?t=2030-03-17T12:46-05:00%5BAsia/Tokyo%5D">Invalid: offset doesn't match the zone</a></li>
+        <li><a href="?t=hello">Invalid: not a time</a></li>
+      </ul>
+    </details>
 
     <div id="results"></div>
 

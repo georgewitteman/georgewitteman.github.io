@@ -45,9 +45,23 @@
     </details>
     <p>
       <span class="muted">Examples:</span>
-      <button id="link-example" type="button">Link</button>
-      <button id="wifi-example" type="button">Wi-Fi login</button>
+      <button type="button" data-example="https://example.com/">Link</button>
+      <button type="button" data-wifi-name="Example" data-wifi-password="password">Wi-Fi login</button>
     </p>
+    <details>
+      <summary>More examples</summary>
+      <p>
+        <button type="button" data-example="Hello, world!">Plain text</button>
+        <button type="button" data-example="mailto:someone@example.com">Email address</button>
+        <button type="button" data-example="tel:+15555550100">Phone number</button>
+        <button type="button" data-example="sms:+15555550100">Text message</button>
+        <button type="button" data-example="geo:40.6892,-74.0445">Map location</button>
+        <button type="button" data-example="&#x1f44b; hi">Emoji</button>
+        <button type="button" data-example="This is a long piece of text, which needs a larger QR code with more and smaller squares. This is a long piece of text, which needs a larger QR code with more and smaller squares. This is a long piece of text, which needs a larger QR code with more and smaller squares. This is a long piece of text, which needs a larger QR code with more and smaller squares. ">Long text</button>
+        <button type="button" data-wifi-name="Example" data-wifi-password="">Wi-Fi without a password</button>
+        <button type="button" data-wifi-name="Joe&apos;s; Cafe" data-wifi-password="a,b:c">Wi-Fi with punctuation</button>
+      </p>
+    </details>
     <p id="message" role="status"></p>
     <div id="output" hidden>
       <img id="image" alt="QR code">
@@ -390,16 +404,20 @@
       wifiName.addEventListener("input", useWifi);
       wifiPassword.addEventListener("input", useWifi);
 
-      document.getElementById("link-example").addEventListener("click", () => {
-        input.value = "https://example.com/";
-        update();
-      });
-      document.getElementById("wifi-example").addEventListener("click", () => {
-        wifiName.value = "Example";
-        wifiPassword.value = "password";
-        wifiName.closest("details").open = true;
-        useWifi();
-      });
+      for (const button of document.querySelectorAll("[data-example]")) {
+        button.addEventListener("click", () => {
+          input.value = button.dataset.example;
+          update();
+        });
+      }
+      for (const button of document.querySelectorAll("[data-wifi-name]")) {
+        button.addEventListener("click", () => {
+          wifiName.value = button.dataset.wifiName;
+          wifiPassword.value = button.dataset.wifiPassword;
+          wifiName.closest("details").open = true;
+          useWifi();
+        });
+      }
     </script>
   </body>
 </html>

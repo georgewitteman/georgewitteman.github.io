@@ -45,9 +45,11 @@ it sits unmaintained. Every change should be judged against that.
   typed, so names, links, and codes aren't capitalized or corrected.
 - **Every page stands alone.** No page loads, frames, or calls code from
   another page. Each tool's data files are the only exception.
-- **Give every tool a couple of examples.** Use links if the input goes in the
-  address, or buttons that fill in the page if it doesn't.
-- **No tests or test pages.** Check each change by hand instead (below).
+- **Give every tool examples.** Show a couple, and put the rest in a closed
+  "More examples" section, covering edge cases and invalid input. Use links if
+  the input goes in the address, or buttons that fill in the page if it doesn't.
+- **No tests or test pages.** The examples are the test cases: add one for each
+  edge case fixed, and check each change by hand (below).
   `clean-link/` site rules list made-up examples (a link, then `→` what
   it becomes) in their comments; add or update them with the rule.
 - **Use made-up examples.** Links, IDs, names, and emails a user pastes stay
@@ -59,7 +61,7 @@ it sits unmaintained. Every change should be judged against that.
   from there. Pages that `fetch` their data files don't work from `file://`.
 - The browsers that matter most are Safari on iPhone and Chrome on desktop,
   so test in both WebKit and Chromium.
-- Try a few made-up inputs, including ones that should be left alone, and
+- Click through the page's examples, try a few made-up inputs of your own, and
   check that the page shows no errors.
 - For `clean-link/`, run every site rule example, not just the changed one.
 - Agents without a screen can do this with headless Chromium (Playwright)

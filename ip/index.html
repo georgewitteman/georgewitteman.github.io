@@ -67,6 +67,29 @@
       &middot;
       <a href="?ip=2001:db8:1234:5678::1/48">IPv6</a>
     </p>
+    <details>
+      <summary>More examples</summary>
+      <ul>
+        <li><a href="?ip=192.168.1.1">192.168.1.1 (private network)</a></li>
+        <li><a href="?ip=10.0.0.0/8">10.0.0.0/8 (private range)</a></li>
+        <li><a href="?ip=100.64.0.1">100.64.0.1 (shared by an internet provider)</a></li>
+        <li><a href="?ip=127.0.0.1">127.0.0.1 (this device)</a></li>
+        <li><a href="?ip=255.255.255.255">255.255.255.255 (broadcast)</a></li>
+        <li><a href="?ip=192.0.2.0/31">192.0.2.0/31 (range of two)</a></li>
+        <li><a href="?ip=0.0.0.0/0">0.0.0.0/0 (every IPv4 address)</a></li>
+        <li><a href="?ip=::1">::1 (this device)</a></li>
+        <li><a href="?ip=fe80::1">fe80::1 (local network)</a></li>
+        <li><a href="?ip=fd00::1">fd00::1 (private network)</a></li>
+        <li><a href="?ip=ff02::1">ff02::1 (multicast)</a></li>
+        <li><a href="?ip=::ffff:192.0.2.1">::ffff:192.0.2.1 (IPv4 written as IPv6)</a></li>
+        <li><a href="?ip=64:ff9b::192.0.2.1">64:ff9b::192.0.2.1 (IPv4 reached from IPv6)</a></li>
+        <li><a href="?ip=::/0">::/0 (every IPv6 address)</a></li>
+        <li><a href="?ip=256.1.1.1">256.1.1.1 (invalid: over 255)</a></li>
+        <li><a href="?ip=192.168.010.1">192.168.010.1 (invalid: leading zero)</a></li>
+        <li><a href="?ip=192.0.2.0/33">192.0.2.0/33 (invalid: range too long)</a></li>
+        <li><a href="?ip=2001::db8::1">2001::db8::1 (invalid: two gaps)</a></li>
+      </ul>
+    </details>
 
     <p><button id="find-my-ips" type="button">Find my IP addresses</button></p>
     <div id="my-ips" role="status" hidden>
