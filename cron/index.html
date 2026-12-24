@@ -317,10 +317,10 @@
         }
       }
 
-      // Fill in the form from the address, or with the visitor's own zone.
+      // Fill in the form from the address. Most servers run schedules in UTC.
       const parameters = new URLSearchParams(location.search);
       const cronText = (parameters.get("cron") ?? "").trim();
-      const zone = (parameters.get("zone") ?? localZone).trim();
+      const zone = (parameters.get("zone") ?? "UTC").trim();
       document.getElementById("cron").value = cronText;
       chooseZone(zoneSelect, zone);
 
