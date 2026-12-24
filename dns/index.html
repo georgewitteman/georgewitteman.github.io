@@ -301,12 +301,14 @@
         if (!target || target === ".") {
           return null;
         }
-        // A name with escapes, like \. or \032 for a space, would be looked
-        // up with the backslashes as typed, which is a different name.
-        if (target.includes("\\")) {
+        // Record names can have characters that the search box reads as part of
+        // a link, like the "/" in 0/25.2.0.192.in-addr.arpa. Leave out the link
+        // if it would look up a different name.
+        const name = withoutTrailingDot(target);
+        if (toQuery(name)?.name !== name.toLowerCase()) {
           return null;
         }
-        return withoutTrailingDot(target);
+        return name;
       }
 
       // Spells out an SOA record's fields, e.g. "ns1.example.com.
