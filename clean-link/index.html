@@ -46,7 +46,7 @@
 
     <p id="paste-row" hidden><button id="paste" type="button">Paste</button></p>
 
-    <p id="error" role="status" hidden>That doesn't look like a link.</p>
+    <p id="error" role="status" hidden>That doesn't look like a link. Paste only the link, with no other text.</p>
 
     <div id="output" hidden>
       <p class="result"><a id="result" target="_blank" rel="noreferrer"></a></p>
@@ -642,37 +642,6 @@
         return SHORT_LINK_HOSTS.some((host) => isSite(url.hostname, host));
       }
 
-      // Closing brackets, and the opening bracket each one pairs with.
-      const MATCHING_OPENERS = { ")": "(", "]": "[", ">": "<" };
-
-      // Removes punctuation that ends a sentence or wraps a link, like the
-      // "." in "see https://example.com." or the ")" in "(https://example.com)".
-      // A closing bracket stays if the link has an opener for it, as in
-      // https://en.wikipedia.org/wiki/Example_(disambiguation).
-      function trimTrailingPunctuation(link) {
-        let trimmed = link;
-        while (trimmed !== "") {
-          const last = trimmed.charAt(trimmed.length - 1);
-          if (".,;:!?'\"".includes(last)) {
-            trimmed = trimmed.slice(0, -1);
-            continue;
-          }
-
-          const opener = MATCHING_OPENERS[last];
-          if (opener === undefined) {
-            break;
-          }
-          // Splitting on a character gives one more piece than it appears.
-          const openerCount = trimmed.split(opener).length - 1;
-          const closerCount = trimmed.split(last).length - 1;
-          if (closerCount <= openerCount) {
-            break;
-          }
-          trimmed = trimmed.slice(0, -1);
-        }
-        return trimmed;
-      }
-
       // A scheme at the start of a link, like "mailto:" or "ftp:": a letter,
       // then letters, digits, "+" or "-", then ":". Schemes may also have
       // ".", but it's left out so "example.com:8080" reads as a host and port.
@@ -681,41 +650,37 @@
       // a host and port too.
       const SCHEME = /^([a-z][a-z0-9+-]*):(?!\d{1,5}(?:[/?#]|$))/i;
 
-      // Accepts a bare link ("amazon.com/dp/..."), a full link, or shared
-      // text with a link in it ("Check this out: https://...").
-      // Returns null unless the result is an http(s) link.
+      // The text has to be a link and nothing else. "https://" is added to a
+      // bare link like "example.com/page". Returns null unless the result is
+      // an http(s) link.
       function parseLink(text) {
         const trimmed = text.trim();
-        if (trimmed === "") {
+        // Browsers would quietly remove a line break inside a link, or turn a
+        // space into %20.
+        if (/\s/.test(trimmed)) {
           return null;
         }
 
-        // \S+ runs to the next whitespace, which ends the link.
-        const embeddedLink = trimmed.match(/https?:\/\/\S+/i);
-        let candidate;
-        if (embeddedLink !== null) {
-          candidate = trimTrailingPunctuation(embeddedLink[0]);
-        } else if (/\s/.test(trimmed) || SCHEME.test(trimmed)) {
-          // Words, or a link with another scheme, aren't a bare link.
-          return null;
-        } else {
-          candidate = "https://" + trimmed;
-        }
-
+        const isBare = !SCHEME.test(trimmed);
         let url;
         try {
-          url = new URL(candidate);
+          url = new URL(isBare ? "https://" + trimmed : trimmed);
         } catch {
           return null;
         }
         if (url.protocol !== "http:" && url.protocol !== "https:") {
           return null;
         }
+        if (!isBare) {
+          return url;
+        }
+
         // A bare link needs a dot in its host, like "example.com", a port,
-        // or to be localhost, so a word like "hello" isn't taken for one.
+        // or to be localhost, so a word like "hello" isn't taken for one. An
+        // email address would be read as a username and a host.
         const looksLikeHost =
           url.hostname.includes(".") || url.port !== "" || url.hostname === "localhost";
-        if (embeddedLink === null && !looksLikeHost) {
+        if (!looksLikeHost || url.username !== "") {
           return null;
         }
         return url;
