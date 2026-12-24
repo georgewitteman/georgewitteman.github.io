@@ -193,7 +193,7 @@
         const myPower = (myWatts * level) / 10;
 
         // Food heats by about power × time, so match the box's total.
-        const seconds = Math.round((boxSeconds * boxPower) / myPower);
+        const seconds = Math.max(1, Math.round((boxSeconds * boxPower) / myPower));
         return { level, seconds };
       }
 
@@ -225,7 +225,14 @@
         const timeInput = step.querySelector(".time");
 
         timeInput.addEventListener("input", () => {
+          // Changing the text moves the cursor to the end, so put it back with
+          // the same digits after it. It goes in front of the colon, because
+          // deleting a colon does nothing.
+          const digitsAfter = timeInput.value.slice(timeInput.selectionStart).replace(/\D/g, "").length;
           timeInput.value = formatDigits(timeDigits(timeInput.value));
+          const charactersAfter = digitsAfter >= 2 ? digitsAfter + 1 : digitsAfter;
+          const cursor = Math.max(0, timeInput.value.length - charactersAfter);
+          timeInput.setSelectionRange(cursor, cursor);
           update();
         });
         step.querySelector(".power").addEventListener("change", update);
