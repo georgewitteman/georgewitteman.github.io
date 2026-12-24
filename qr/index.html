@@ -386,10 +386,13 @@
       // Fills in the text that phones recognize as a Wi-Fi login, like
       // WIFI:T:WPA;S:Example;P:password;;
       function useWifi() {
-        // A login without a network name can't work.
+        // A login without a network name can't work. Remove one made earlier, but
+        // leave other text alone.
         if (wifiName.value === "") {
-          input.value = "";
-          update();
+          if (input.value.startsWith("WIFI:")) {
+            input.value = "";
+            update();
+          }
           return;
         }
 
@@ -407,6 +410,8 @@
       for (const button of document.querySelectorAll("[data-example]")) {
         button.addEventListener("click", () => {
           input.value = button.dataset.example;
+          wifiName.value = "";
+          wifiPassword.value = "";
           update();
         });
       }
