@@ -164,7 +164,8 @@
       const parameters = new URLSearchParams(location.search);
       // Drops any seconds, like the ":30" in 2030-03-17T09:00:30. The field only
       // takes minutes, so the form couldn't be submitted again with them.
-      const timeText = (parameters.get("time") ?? "").trim().replace(/([T ]\d\d:\d\d):[\d.]+$/, "$1");
+      const linkTime = (parameters.get("time") ?? "").trim();
+      const timeText = linkTime.replace(/([T ]\d\d:\d\d):[\d.]+$/, "$1");
       // A time without a zone would mean something different to each visitor, so
       // it's left empty, which is reported as invalid.
       const defaultZone = timeText === "" ? localZone : "";
@@ -176,6 +177,9 @@
         // The field empties itself if it's given anything but a plain date and
         // time, so what's shown always matches the form.
         showTime(document.getElementById("time").value, zone);
+        if (timeText !== linkTime) {
+          addElement(results, "p", "The time in this link has seconds, which this page leaves out.");
+        }
       }
 
       // Safari can empty the form when Back returns to this page, because it
