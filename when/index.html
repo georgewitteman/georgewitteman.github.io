@@ -43,6 +43,11 @@
       .warning {
         color: light-dark(#a35200, orange);
       }
+      /* The browser picks the width. iOS Safari adds the padding on top of a
+         full width, so the field would stick out. */
+      input[type="datetime-local"] {
+        width: auto;
+      }
       dt {
         opacity: 0.7;
       }
@@ -61,7 +66,7 @@
     <!-- With no script involved, submitting loads this page again with the
          fields in its address, which makes that address the link to share. -->
     <form>
-      <p><label>Time <input id="time" name="time" type="datetime-local" required autocomplete="off" max="9999-12-31T23:59"></label></p>
+      <p><label>Time<br><input id="time" name="time" type="datetime-local" required autocomplete="off" max="9999-12-31T23:59"></label></p>
       <p><label>Time zone <select id="zone" name="zone" required autocomplete="off"><option value="">Choose a time zone</option></select></label></p>
       <button>Get link</button>
     </form>

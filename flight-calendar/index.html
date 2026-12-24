@@ -43,6 +43,11 @@
       .warning {
         color: light-dark(#a35200, orange);
       }
+      /* The browser picks the width. iOS Safari adds the padding on top of a
+         full width, so the field would stick out. */
+      input[type="datetime-local"] {
+        width: auto;
+      }
       fieldset {
         margin-bottom: 1rem;
       }
@@ -126,14 +131,14 @@
         <div class="airport" data-end="departure">
           <label>From (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Code, like SFO, or a big city"></label>
           <p class="airport-note warning" role="status" hidden></p>
-          <label>Departs (local time) <input class="time" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" autocomplete="off" required></label>
+          <label>Departs (local time)<br><input class="time" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" autocomplete="off" required></label>
           <label>Time zone <select class="zone" required autocomplete="off"><option value="">Choose a time zone</option></select></label>
         </div>
 
         <div class="airport" data-end="arrival">
           <label>To (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Code, like SFO, or a big city"></label>
           <p class="airport-note warning" role="status" hidden></p>
-          <label>Arrives (local time) <input class="time" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" autocomplete="off" required></label>
+          <label>Arrives (local time)<br><input class="time" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" autocomplete="off" required></label>
           <label>Time zone <select class="zone" required autocomplete="off"><option value="">Choose a time zone</option></select></label>
         </div>
 
