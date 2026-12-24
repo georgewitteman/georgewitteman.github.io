@@ -722,7 +722,9 @@
           URL.revokeObjectURL(downloadLink.href);
         }
         downloadLink.href = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
-        downloadLink.download = "flights.ics";
+        // Every airport in order, like "SFO-JFK-SFO.ics" for a round trip.
+        const stops = [flights[0].departure.code, ...flights.map((flight) => flight.arrival.code)];
+        downloadLink.download = `${stops.join("-")}.ics`;
 
         // iPhone Safari can open a calendar data URL straight into an
         // add-to-calendar sheet, which a downloaded file doesn't.
