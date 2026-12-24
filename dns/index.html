@@ -1340,7 +1340,10 @@
       }
 
       function submit() {
-        updateAddress(nameInput.value, serverInput.value);
+        // Only the name goes in the address. A pasted link can have private
+        // parts, and the address reaches the server and browser history.
+        const query = toQuery(nameInput.value);
+        updateAddress(query === null ? "" : query.ip ?? query.name, serverInput.value);
         lookUp(nameInput.value, serverInput.value);
       }
 
