@@ -341,12 +341,15 @@
       }
 
       // YouTube: videos become https://youtu.be/<video ID>, YouTube's own
-      // short link, keeping only the start time and playlist. YouTube Music
-      // links stay on music.youtube.com, so they still open in Music.
+      // short link, keeping only the start time, playlist, and linked comment
+      // (lc). YouTube Music links stay on music.youtube.com, so they still
+      // open in Music.
       //
       // Examples:
       //   https://www.youtube.com/watch?v=AbCdEfGhIjK&t=42s&si=abc123&pp=xyz
       //   → https://youtu.be/AbCdEfGhIjK?t=42s
+      //   https://www.youtube.com/watch?v=AbCdEfGhIjK&lc=UgxExampleCommentId&pp=xyz
+      //   → https://youtu.be/AbCdEfGhIjK?lc=UgxExampleCommentId
       //   https://youtu.be/AbCdEfGhIjK?si=abc123
       //   → https://youtu.be/AbCdEfGhIjK
       //   https://music.youtube.com/watch?v=AbCdEfGhIjK&si=abc123&feature=share
@@ -360,7 +363,7 @@
 
       function cleanYouTube(url) {
         if (url.hostname === "youtu.be") {
-          return keepOnlyParams(url, ["t", "list"]);
+          return keepOnlyParams(url, ["t", "list", "lc"]);
         }
         if (!isSite(url.hostname, "youtube.com")) {
           return null;
@@ -370,11 +373,11 @@
           const videoId = url.searchParams.get("v");
           const isVideoHost = YOUTUBE_VIDEO_HOSTS.includes(url.hostname);
           if (isVideoHost && videoId !== null && YOUTUBE_VIDEO_ID.test(videoId)) {
-            // Start from the original parameters so t and list carry over.
+            // Start from the original parameters so the kept ones carry over.
             const shortLink = new URL("https://youtu.be/" + videoId + url.search);
-            return keepOnlyParams(shortLink, ["t", "list"]);
+            return keepOnlyParams(shortLink, ["t", "list", "lc"]);
           }
-          return keepOnlyParams(url, ["v", "t", "list"]);
+          return keepOnlyParams(url, ["v", "t", "list", "lc"]);
         }
 
         return removeParams(url, ["feature", "pp", "si"]);
@@ -393,25 +396,31 @@
         return removeParams(url, ["s", "t", "ref_src", "ref_url"]);
       }
 
-      // Spotify: links never need parameters.
+      // Spotify: drop the share-tracking parameters. Others can matter, like
+      // pt, which lets someone join a playlist they were invited to.
       //
-      // Example:
+      // Examples:
       //   https://open.spotify.com/track/0ExampleTrackId00000000?si=abc123
       //   → https://open.spotify.com/track/0ExampleTrackId00000000
+      //   https://open.spotify.com/playlist/0ExampleListId00000000?si=abc123&pt=def456
+      //   → https://open.spotify.com/playlist/0ExampleListId00000000?pt=def456
       function cleanSpotify(url) {
         if (url.hostname !== "open.spotify.com") {
           return null;
         }
 
-        return keepOnlyParams(url, []);
+        return removeParams(url, ["si", "pi", "dlsi", "sp_cid", "referral"]);
       }
 
-      // Instagram: keep only which image in a multi-image post was shared.
+      // Instagram: drop the share-tracking parameters. Others can matter, like
+      // which image in a post was shared (img_index) or a search's text (q).
       // Redirect links on l.instagram.com are left alone.
       //
       // Examples:
       //   https://www.instagram.com/p/AbCdEfGhIjK/?igsh=abc123&img_index=2
       //   → https://www.instagram.com/p/AbCdEfGhIjK/?img_index=2
+      //   https://www.instagram.com/explore/search/keyword/?q=example&igsh=abc123
+      //   → https://www.instagram.com/explore/search/keyword/?q=example
       //   https://l.instagram.com/?u=https%3A%2F%2Fexample.com%2Fshop&e=AT0example
       //   → (unchanged)
       function cleanInstagram(url) {
@@ -419,7 +428,11 @@
           return null;
         }
 
-        return keepOnlyParams(url, ["img_index"]);
+        return removeParams(url, [
+          "click_source", "cplk", "dlrf", "exln", "ig_rid", "igsh", "igshid",
+          "igsi", "mdxt", "ndid", "obrf", "psln", "rpxt", "srtk", "stkn",
+          "vrfl", "xtok",
+        ]);
       }
 
       // Notion: page links drop the workspace name and page title, keeping
@@ -465,12 +478,15 @@
       }
 
       // LinkedIn: shared posts become https://<host>/feed/update/urn:li:activity:<ID>/
-      // and job posts become https://<host>/jobs/view/<ID>/. Other pages lose
+      // and job posts become https://<host>/jobs/view/<ID>/. Links to a comment
+      // on a post keep the parameters that pick the comment. Other pages lose
       // LinkedIn's own tracking parameters.
       //
       // Examples:
       //   https://www.linkedin.com/posts/example-person_example-title-activity-7123456789012345678-AbCd?utm_source=share
       //   → https://www.linkedin.com/feed/update/urn:li:activity:7123456789012345678/
+      //   https://www.linkedin.com/posts/example-person_example-title-activity-7123456789012345678-AbCd?commentUrn=urn%3Ali%3Acomment%3A%28activity%3A7123456789012345678%2C7123456789012345679%29&rcm=abc
+      //   → https://www.linkedin.com/feed/update/urn:li:activity:7123456789012345678/?commentUrn=urn%3Ali%3Acomment%3A%28activity%3A7123456789012345678%2C7123456789012345679%29
       //   https://www.linkedin.com/jobs/view/example-engineer-at-example-co-3901234567/?trk=public_jobs
       //   → https://www.linkedin.com/jobs/view/3901234567/
       //   https://www.linkedin.com/in/example-person/?trk=public_profile
@@ -485,7 +501,9 @@
 
         const postMatch = url.pathname.match(LINKEDIN_POST_PATH);
         if (postMatch !== null) {
-          return new URL(url.origin + "/feed/update/urn:li:activity:" + postMatch[1] + "/");
+          const cleaned = keepOnlyParams(url, ["commentUrn", "dashCommentUrn", "replyUrn", "dashReplyUrn"]);
+          cleaned.pathname = "/feed/update/urn:li:activity:" + postMatch[1] + "/";
+          return cleaned;
         }
 
         const jobMatch = url.pathname.match(LINKEDIN_JOB_PATH);
