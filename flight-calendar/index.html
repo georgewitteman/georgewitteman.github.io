@@ -48,12 +48,20 @@
       .warning {
         color: light-dark(#a35200, orange);
       }
-      /* Safari only shows the arrow that opens the suggestions if the field
-         keeps the browser's own look. */
-      input[list] {
-        border: revert;
-        border-radius: revert;
-        background: revert;
+      /* iOS Safari only shows the arrow that opens the suggestions if the field
+         keeps the browser's own look, so the usual border is an outline drawn on
+         top of the browser's. Focused fields keep the browser's outline. Only
+         iOS supports -webkit-touch-callout, so other browsers skip this. */
+      @supports (-webkit-touch-callout: none) {
+        input[list] {
+          border: revert;
+          border-radius: revert;
+          background: revert;
+        }
+        input[list]:not(:focus) {
+          outline: 1px solid color-mix(in srgb, currentColor 50%, Canvas);
+          outline-offset: -1px;
+        }
       }
       select {
         width: 100%;
