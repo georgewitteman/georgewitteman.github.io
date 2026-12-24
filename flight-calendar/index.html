@@ -419,6 +419,9 @@
       form.addEventListener("change", formChanged);
 
       document.getElementById("start-over").addEventListener("click", () => {
+        if (!confirm("Clear everything and start over?")) {
+          return;
+        }
         clearDraft();
         flightsContainer.replaceChildren();
         document.getElementById("confirmation").value = "";
