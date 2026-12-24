@@ -55,9 +55,8 @@
         border-radius: revert;
         background: revert;
       }
-      code {
-        font-family: ui-monospace, monospace;
-        font-size: 0.875rem;
+      select {
+        width: 100%;
       }
       /* iOS Safari draws date inputs as a centered pill, with the text at the
          top. Make them look like the other inputs. */
@@ -107,7 +106,7 @@
         <button type="button" data-example="connection">Connection</button>
         <button type="button" data-example="unknownAirport">Airport not in the list</button>
         <button type="button" data-example="backwards">Invalid: arrives before it departs</button>
-        <button type="button" data-example="unknownZone">Invalid: unknown time zone</button>
+        <button type="button" data-example="missingZone">Invalid: no time zone</button>
         <button type="button" data-example="missingNumber">Invalid: no flight number</button>
       </p>
     </details>
@@ -143,13 +142,12 @@
     </div>
 
     <p id="data-warning" class="warning" hidden>
-      The airport and airline lists didn't load, so look up each airport's
-      time zone yourself (a name like <code>America/Chicago</code>).
+      The airport and airline lists didn't load, so choose each airport's time
+      zone yourself.
     </p>
 
     <datalist id="airports"></datalist>
     <datalist id="airlines"></datalist>
-    <datalist id="zones"></datalist>
 
     <!-- The min and max on the times catch mistyped years. -->
     <template id="flight-template">
@@ -162,14 +160,14 @@
           <label>From (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Code, like SFO, or a big city"></label>
           <p class="airport-note warning" role="status" hidden></p>
           <label>Departs (local time) <input class="time" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" autocomplete="off" required></label>
-          <label>Time zone <input class="zone" required autocapitalize="words" list="zones" autocomplete="off" autocorrect="off" spellcheck="false"></label>
+          <label>Time zone <select class="zone" required autocomplete="off"><option value="">Choose a time zone</option></select></label>
         </div>
 
         <div class="airport" data-end="arrival">
           <label>To (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Code, like SFO, or a big city"></label>
           <p class="airport-note warning" role="status" hidden></p>
           <label>Arrives (local time) <input class="time" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" autocomplete="off" required></label>
-          <label>Time zone <input class="zone" required autocapitalize="words" list="zones" autocomplete="off" autocorrect="off" spellcheck="false"></label>
+          <label>Time zone <select class="zone" required autocomplete="off"><option value="">Choose a time zone</option></select></label>
         </div>
 
         <button class="remove" type="button">Remove flight</button>
@@ -222,13 +220,31 @@
         return `${city}, ${zoneName}`;
       }
 
-      // Suggest every time zone the browser knows, and UTC, which not every
-      // browser includes.
-      for (const zone of new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])) {
-        const option = document.createElement("option");
-        option.value = zone;
-        option.label = describeZone(zone);
-        document.getElementById("zones").append(option);
+      // Lists the time zones the browser knows, by city. Leaves out ones without a
+      // city, like Etc/GMT+5, which is 5 hours behind UTC despite the plus.
+      const cityOptions = Intl.supportedValuesOf("timeZone")
+        .filter((zone) => zone.includes("/") && !zone.startsWith("Etc/"))
+        .map((zone) => new Option(describeZone(zone), zone))
+        .sort((first, second) => first.text.localeCompare(second.text));
+      for (const select of flightTemplate.content.querySelectorAll(".zone")) {
+        const options = cityOptions.map((option) => option.cloneNode(true));
+        select.append(new Option("UTC"), ...options);
+      }
+
+      // Chooses a zone, adding it if it's missing from the list. Some zones have
+      // two names, like Asia/Kolkata and Asia/Calcutta, and browsers list one.
+      function chooseZone(select, zone) {
+        select.value = zone;
+        if (select.value === zone) {
+          return;
+        }
+        try {
+          select.append(new Option(describeZone(zone), zone));
+          select.value = zone;
+        } catch {
+          // Not a real zone, so nothing is chosen.
+          select.value = "";
+        }
       }
 
       async function loadJson(url) {
@@ -298,21 +314,21 @@
       // it while typing.
       function updateAirport(airportBlock, airportChanged, reportMissing) {
         const code = codeFromField(airportBlock.querySelector(".code").value);
-        const zoneInput = airportBlock.querySelector(".zone");
+        const zoneSelect = airportBlock.querySelector(".zone");
         const note = airportBlock.querySelector(".airport-note");
         const airport = airports.get(code);
 
         // A zone left over from a previous airport would be wrong.
         if (airportChanged) {
-          zoneInput.value = "";
+          zoneSelect.value = "";
         }
-        if (airport && zoneInput.value === "") {
-          zoneInput.value = airport.zone;
+        if (airport && zoneSelect.value === "") {
+          chooseZone(zoneSelect, airport.zone);
         }
 
         const isMissing = !airport && code !== "" && airports.size > 0;
         note.textContent = isMissing && reportMissing
-          ? "Not in the airport list. Enter its 3-letter code and time zone yourself."
+          ? "Not in the airport list. Enter its 3-letter code and choose its time zone."
           : "";
         note.hidden = note.textContent === "";
       }
@@ -455,8 +471,8 @@
           const departure = flight.querySelector('[data-end="departure"]');
           const arrival = flight.querySelector('[data-end="arrival"]');
           flight.querySelector(".number").value = saved.number ?? "";
-          departure.querySelector(".zone").value = saved.fromZone ?? "";
-          arrival.querySelector(".zone").value = saved.toZone ?? "";
+          chooseZone(departure.querySelector(".zone"), saved.fromZone ?? "");
+          chooseZone(arrival.querySelector(".zone"), saved.toZone ?? "");
           for (const airportBlock of flight.querySelectorAll(".airport")) {
             updateAirport(airportBlock, false, true);
           }
@@ -512,8 +528,8 @@
         backwards: [
           { airline: "UA", number: "48", from: "SFO", departs: [0, "21:00"], to: "JFK", arrives: [0, "05:30"] },
         ],
-        unknownZone: [
-          { airline: "UA", number: "49", from: "SFO", departs: [0, "09:00"], to: "QQQ", toZone: "Mars/Base", arrives: [0, "15:00"] },
+        missingZone: [
+          { airline: "UA", number: "49", from: "SFO", departs: [0, "09:00"], to: "QQQ", arrives: [0, "15:00"] },
         ],
         missingNumber: [
           { airline: "UA", number: "", from: "SFO", departs: [0, "09:00"], to: "JFK", arrives: [0, "17:30"] },
@@ -582,21 +598,6 @@
         formChanged();
         focusNewFlight();
       });
-
-      // Returns the time in the zone as a Temporal.ZonedDateTime, or null if the
-      // zone isn't a real name.
-      function toZonedTime(localTime, zone) {
-        // Temporal also accepts offsets like +05:30, but a calendar file can't
-        // use one as a zone name. Real names all start with a letter.
-        if (!/^[a-z]/i.test(zone)) {
-          return null;
-        }
-        try {
-          return Temporal.PlainDateTime.from(localTime).toZonedDateTime(zone);
-        } catch {
-          return null;
-        }
-      }
 
       // The local time as iCalendar writes it, like 20300501T143000.
       function formatLocal(zonedTime) {
@@ -736,15 +737,11 @@
         for (const end of ["departure", "arrival"]) {
           const block = flightElement.querySelector(`[data-end="${end}"]`);
           const code = codeFromField(block.querySelector(".code").value);
-          const zone = block.querySelector(".zone").value.trim();
-          const time = toZonedTime(block.querySelector(".time").value, zone);
+          const localTime = Temporal.PlainDateTime.from(block.querySelector(".time").value);
+          const time = localTime.toZonedDateTime(block.querySelector(".zone").value);
 
           if (!/^[A-Z]{3}$/.test(code)) {
             showError(`Flight ${number}: pick an airport from the list, or type its 3-letter code, like SFO.`);
-            return null;
-          }
-          if (time === null) {
-            showError(`Flight ${number}: time zones need to be names like America/Chicago.`);
             return null;
           }
           flight[end] = { code, time, airport: airports.get(code) };

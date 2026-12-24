@@ -37,6 +37,9 @@ it sits unmaintained. Every change should be judged against that.
 - **Every tool looks the same.** Each tool's CSS starts with the same rules, up
   to `.warning`. Change them in every tool at once, and put anything only one
   tool needs after them.
+- **Use a `<select>` for a fixed set of choices**, like time zones. Suggestions
+  (`<datalist>`) are awkward on iPhones, so they're only for fields that accept
+  other text too.
 - **Dark mode comes from the browser.** Each page has the `color-scheme`
   meta tag. Only colors the page sets itself need `light-dark()`.
 - **Errors are red and warnings are orange.** A warning is for when the page
@@ -145,7 +148,7 @@ Keep it short and easy to scan:
   near borders corrected. `airlines.json` is a short
   handwritten list of major airlines, and the page has one of busy airports to
   suggest. The page still accepts any airline text or airport code, and any
-  airport's time zone can be typed in.
+  airport's time zone can be chosen.
 - `flight-calendar/`: the `.ics` uses `TZID` times with a `VTIMEZONE`
   generated from `Temporal` for each zone, so no zone rules are bundled. The
   departure airport gets Apple's structured location so Calendar links it to

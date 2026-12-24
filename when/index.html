@@ -48,12 +48,8 @@
       .warning {
         color: light-dark(#a35200, orange);
       }
-      /* Safari only shows the arrow that opens the suggestions if the field
-         keeps the browser's own look. */
-      input[list] {
-        border: revert;
-        border-radius: revert;
-        background: revert;
+      select {
+        width: 100%;
       }
       /* iOS Safari draws date inputs as a centered pill, with the text at the
          top. Make them look like the other inputs. */
@@ -86,8 +82,7 @@
          fields in its address, which makes that address the link to share. -->
     <form>
       <p><label>Time <input id="time" name="time" type="datetime-local" required autocomplete="off" max="9999-12-31T23:59"></label></p>
-      <p><label>Time zone <input id="zone" name="zone" required list="zones" placeholder="e.g. America/Chicago" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
-      <datalist id="zones"></datalist>
+      <p><label>Time zone <select id="zone" name="zone" required autocomplete="off"><option value="">Choose a time zone</option></select></label></p>
       <button>Get link</button>
     </form>
     <p>
@@ -149,7 +144,7 @@
           earlierTime = localTime.toZonedDateTime(zone, { disambiguation: "earlier" });
           laterTime = localTime.toZonedDateTime(zone, { disambiguation: "later" });
         } catch {
-          addElement(results, "p", "That link's time or time zone isn't valid. Time zones need to be names like America/Chicago.", "problem");
+          addElement(results, "p", "That link's time or time zone isn't valid.", "problem");
           return;
         }
 
@@ -181,13 +176,29 @@
         return `${city}, ${zoneName}`;
       }
 
-      // Suggest every time zone the browser knows, and UTC, which not every
-      // browser includes.
-      for (const zone of new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])) {
-        const option = document.createElement("option");
-        option.value = zone;
-        option.label = describeZone(zone);
-        document.getElementById("zones").append(option);
+      // Lists the time zones the browser knows, by city. Leaves out ones without a
+      // city, like Etc/GMT+5, which is 5 hours behind UTC despite the plus.
+      const cityOptions = Intl.supportedValuesOf("timeZone")
+        .filter((zone) => zone.includes("/") && !zone.startsWith("Etc/"))
+        .map((zone) => new Option(describeZone(zone), zone))
+        .sort((first, second) => first.text.localeCompare(second.text));
+      const zoneSelect = document.getElementById("zone");
+      zoneSelect.append(new Option("UTC"), ...cityOptions);
+
+      // Chooses a zone, adding it if it's missing from the list. Some zones have
+      // two names, like Asia/Kolkata and Asia/Calcutta, and browsers list one.
+      function chooseZone(select, zone) {
+        select.value = zone;
+        if (select.value === zone) {
+          return;
+        }
+        try {
+          select.append(new Option(describeZone(zone), zone));
+          select.value = zone;
+        } catch {
+          // Not a real zone, so nothing is chosen.
+          select.value = "";
+        }
       }
 
       // Fill in the form from the address, or with the visitor's own zone.
@@ -201,7 +212,7 @@
       const defaultZone = timeText === "" ? localZone : "";
       const zone = (parameters.get("zone") ?? defaultZone).trim();
       document.getElementById("time").value = timeText;
-      document.getElementById("zone").value = zone;
+      chooseZone(zoneSelect, zone);
 
       if (timeText !== "") {
         // The field empties itself if it's given anything but a plain date and

@@ -48,12 +48,8 @@
       .warning {
         color: light-dark(#a35200, orange);
       }
-      /* Safari only shows the arrow that opens the suggestions if the field
-         keeps the browser's own look. */
-      input[list] {
-        border: revert;
-        border-radius: revert;
-        background: revert;
+      select {
+        width: 100%;
       }
       dt {
         opacity: 0.7;
@@ -72,8 +68,7 @@
          fields in its address, so links, Back, and reloading all work. -->
     <form>
       <p><label>Schedule <input id="cron" name="cron" required placeholder="e.g. 30 9 * * 1-5" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
-      <p><label>Time zone it runs in <input id="zone" name="zone" required list="zones" placeholder="e.g. UTC" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
-      <datalist id="zones"></datalist>
+      <p><label>Time zone it runs in <select id="zone" name="zone" required autocomplete="off"><option value="">Choose a time zone</option></select></label></p>
       <button>Explain</button>
     </form>
     <p>
@@ -297,13 +292,29 @@
         return `${city}, ${zoneName}`;
       }
 
-      // Suggest every time zone the browser knows, and UTC, which not every
-      // browser includes.
-      for (const zone of new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])) {
-        const option = document.createElement("option");
-        option.value = zone;
-        option.label = describeZone(zone);
-        document.getElementById("zones").append(option);
+      // Lists the time zones the browser knows, by city. Leaves out ones without a
+      // city, like Etc/GMT+5, which is 5 hours behind UTC despite the plus.
+      const cityOptions = Intl.supportedValuesOf("timeZone")
+        .filter((zone) => zone.includes("/") && !zone.startsWith("Etc/"))
+        .map((zone) => new Option(describeZone(zone), zone))
+        .sort((first, second) => first.text.localeCompare(second.text));
+      const zoneSelect = document.getElementById("zone");
+      zoneSelect.append(new Option("UTC"), ...cityOptions);
+
+      // Chooses a zone, adding it if it's missing from the list. Some zones have
+      // two names, like Asia/Kolkata and Asia/Calcutta, and browsers list one.
+      function chooseZone(select, zone) {
+        select.value = zone;
+        if (select.value === zone) {
+          return;
+        }
+        try {
+          select.append(new Option(describeZone(zone), zone));
+          select.value = zone;
+        } catch {
+          // Not a real zone, so nothing is chosen.
+          select.value = "";
+        }
       }
 
       // Fill in the form from the address, or with the visitor's own zone.
@@ -311,7 +322,7 @@
       const cronText = (parameters.get("cron") ?? "").trim();
       const zone = (parameters.get("zone") ?? localZone).trim();
       document.getElementById("cron").value = cronText;
-      document.getElementById("zone").value = zone;
+      chooseZone(zoneSelect, zone);
 
       if (cronText !== "") {
         // The schedule in the title tells history entries apart.
@@ -328,7 +339,7 @@
         if (schedule === null) {
           addElement(results, "p", "That isn't a standard schedule. It needs five fields: minute (0 to 59), hour (0 to 23), day of the month (1 to 31), month (1 to 12), and weekday (0 to 7).", "problem");
         } else if (startTime === null) {
-          addElement(results, "p", "That isn't a known time zone. Use a name like America/Chicago.", "problem");
+          addElement(results, "p", "That isn't a known time zone. Choose one from the list.", "problem");
         } else {
           showSchedule(schedule, startTime);
         }

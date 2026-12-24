@@ -48,12 +48,8 @@
       .warning {
         color: light-dark(#a35200, orange);
       }
-      /* Safari only shows the arrow that opens the suggestions if the field
-         keeps the browser's own look. */
-      input[list] {
-        border: revert;
-        border-radius: revert;
-        background: revert;
+      select {
+        width: 100%;
       }
       dt {
         opacity: 0.7;
@@ -72,8 +68,7 @@
          fields in its address, so links, Back, and reloading all work. -->
     <form>
       <p><label>Unix time or ISO date <input id="time" name="t" required placeholder="e.g. 1900000000" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
-      <p><label>Also show in this time zone (optional) <input id="zone" name="zone" list="zones" placeholder="e.g. Asia/Tokyo" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
-      <datalist id="zones"></datalist>
+      <p><label>Also show in this time zone (optional) <select id="zone" name="zone" autocomplete="off"><option value="">None</option></select></label></p>
       <button>Convert</button>
     </form>
     <p>
@@ -246,7 +241,7 @@
           try {
             addRow(list, extraZone, formatInZone(instant, extraZone));
           } catch {
-            addRow(list, extraZone, "Not a known time zone. Use a name like America/Chicago.", "problem");
+            addRow(list, extraZone, "Not a known time zone. Choose one from the list.", "problem");
           }
         }
         addRow(list, "UTC", formatInZone(instant, "UTC"));
@@ -269,20 +264,36 @@
         return `${city}, ${zoneName}`;
       }
 
-      // Suggest every time zone the browser knows, and UTC, which not every
-      // browser includes.
-      for (const zone of new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])) {
-        const option = document.createElement("option");
-        option.value = zone;
-        option.label = describeZone(zone);
-        document.getElementById("zones").append(option);
+      // Lists the time zones the browser knows, by city. Leaves out ones without a
+      // city, like Etc/GMT+5, which is 5 hours behind UTC despite the plus.
+      const cityOptions = Intl.supportedValuesOf("timeZone")
+        .filter((zone) => zone.includes("/") && !zone.startsWith("Etc/"))
+        .map((zone) => new Option(describeZone(zone), zone))
+        .sort((first, second) => first.text.localeCompare(second.text));
+      const zoneSelect = document.getElementById("zone");
+      zoneSelect.append(new Option("UTC"), ...cityOptions);
+
+      // Chooses a zone, adding it if it's missing from the list. Some zones have
+      // two names, like Asia/Kolkata and Asia/Calcutta, and browsers list one.
+      function chooseZone(select, zone) {
+        select.value = zone;
+        if (select.value === zone) {
+          return;
+        }
+        try {
+          select.append(new Option(describeZone(zone), zone));
+          select.value = zone;
+        } catch {
+          // Not a real zone, so nothing is chosen.
+          select.value = "";
+        }
       }
 
       const parameters = new URLSearchParams(location.search);
       const timeText = (parameters.get("t") ?? "").trim();
       const extraZone = (parameters.get("zone") ?? "").trim();
       document.getElementById("time").value = timeText;
-      document.getElementById("zone").value = extraZone;
+      chooseZone(zoneSelect, extraZone);
 
       if (timeText !== "") {
         // The time in the title tells history entries apart.
