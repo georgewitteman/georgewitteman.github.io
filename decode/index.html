@@ -170,13 +170,20 @@
 
         // Never treat a key file as a secret. A public key isn't secret, so
         // anyone could forge a token by using its text as one.
-        if (text.startsWith("-----BEGIN")) {
+        if (text.includes("-----BEGIN")) {
           return [];
+        }
+
+        // The same goes for a public key without its BEGIN and END lines. Those
+        // are in a format called DER: 0x30, then the length of the rest. Long
+        // ones have 0x81 or 0x82 first, for a length of one or two bytes.
+        const decoded = decodeBase64(text);
+        if (decoded !== null && decoded[0] === 0x30 && [decoded.length - 2, 0x81, 0x82].includes(decoded[1])) {
+          return [{ format: "spki", data: decoded }];
         }
 
         // Secrets are often stored as Base64, and nothing says which it is.
         const keys = [{ format: "raw", data: new TextEncoder().encode(text) }];
-        const decoded = decodeBase64(text);
         if (decoded !== null) {
           keys.push({ format: "raw", data: decoded });
         }
@@ -185,12 +192,17 @@
 
       // Returns a message about whether the signature matches the key.
       async function checkSignature({ alg, signedText, signature }, keyText) {
+        // The header can hold anything, and some objects can't even be turned
+        // into text without an error.
+        if (typeof alg !== "string") {
+          return "This token doesn't say how it's signed, so its signature can't be checked.";
+        }
         if (alg === "none") {
           return "This token isn't signed, so anyone could have made it.";
         }
         const algorithm = signatureAlgorithm(alg);
         if (algorithm === null) {
-          return `This page can't check this kind of signature (${alg}).`;
+          return "This page can't check this kind of signature.";
         }
         if (keyText === "") {
           return "";
@@ -211,7 +223,12 @@
           }
           isAnyKeyUsable = true;
           if (await crypto.subtle.verify(algorithm, key, signature, new TextEncoder().encode(signedText))) {
-            return "The signature matches this key. The dates and other claims aren't checked.";
+            // Name the kind of key, so a public key in some unusual form that
+            // was used as a secret doesn't look like a real match.
+            const matched = algorithm.name === "HMAC"
+              ? "The signature matches this shared secret. Anyone who knows it could have made this token."
+              : "The signature matches this public key.";
+            return `${matched} The dates and other claims aren't checked.`;
           }
         }
 
@@ -231,6 +248,8 @@
       async function updateSignature() {
         latestCheckId++;
         const checkId = latestCheckId;
+        // Clear the last answer first, so it can't be taken for this token's.
+        signatureMessage.textContent = "";
         signatureSection.hidden = currentJwt === null;
         if (currentJwt === null) {
           return;
