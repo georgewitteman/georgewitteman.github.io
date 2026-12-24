@@ -58,11 +58,12 @@
         <button type="button" data-example="eyJhbGciOiJub25lIn0.eyJzdWIiOiJ1c2VyLTEifQ.">Unsigned JWT</button>
         <button type="button" data-example="eyJhbGciOiJIUzI1NiJ9.eyJpZCI6MTIzNDU2Nzg5MDEyMzQ1Njc4OTB9.bWFkZS11cA">JWT with a huge number</button>
         <button type="button" data-example="eyJoZWxsbyI6IndvcmxkIn0=">JSON in Base64</button>
-        <button type="button" data-example="wr9RdcOpPyDigLrigLrigLo=">Base64 made for links</button>
+        <button type="button" data-example="UXXDqT8gwr9Tw60_IPCfkYs">Base64 made for links</button>
         <button type="button" data-example="AAECA//+">Base64 binary data</button>
         <button type="button" data-example="%F0%9F%91%8B%20hi">URL-encoded emoji</button>
         <button type="button" data-example="7f3c1a52-9b4e-4d6a-8c21-0123456789ab">Random UUID</button>
         <button type="button" data-example="5a8b1c00-7d2e-11ef-9a3b-0123456789ab">UUID with time and device</button>
+        <button type="button" data-example="1f3bd1a0-1234-6b00-8c21-0123456789ab">UUID with time and device, sortable</button>
         <button type="button" data-example="00000000-0000-0000-0000-000000000000">UUID of all zeros</button>
         <button type="button" data-example="eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyL.">Invalid: cut-off JWT</button>
         <button type="button" data-example="100%25 of 50%">Invalid: broken URL encoding</button>
@@ -88,7 +89,8 @@
         addElement(list, "dt", label);
         const link = addElement(addElement(list, "dd"), "a");
         link.textContent = instant.toZonedDateTimeISO(Temporal.Now.timeZoneId()).toLocaleString(undefined, { dateStyle: "full", timeStyle: "long" });
-        link.href = `../time/?t=${instant.epochMilliseconds}`;
+        // Not a Unix time, because that page guesses its unit from its length.
+        link.href = `../time/?t=${encodeURIComponent(instant.toString())}`;
       }
 
       // Returns the bytes, or null if the text isn't Base64. Accepts both
@@ -164,9 +166,9 @@
           return false;
         }
 
-        // null, numbers, and strings are valid JSON too, but not a JWT. Bytes
-        // that aren't text also end up as null.
-        if ([headerFields, claims].some((value) => value === null || typeof value !== "object")) {
+        // null, numbers, strings, and lists are valid JSON too, but not a JWT.
+        // Bytes that aren't text also end up as null.
+        if ([headerFields, claims].some((value) => value === null || typeof value !== "object" || Array.isArray(value))) {
           return false;
         }
 
@@ -221,11 +223,13 @@
           return Temporal.Instant.fromEpochMilliseconds(parseInt(first + second, 16));
         }
 
-        if (version === "1") {
-          // The time is split into three parts, smallest first, with the
-          // version in front of the last. It counts steps of 100 nanoseconds
-          // from the start of the Gregorian calendar.
-          const steps = BigInt("0x" + third.slice(1) + second + first);
+        if (version === "1" || version === "6") {
+          // The time is split into three parts, with the version in front of
+          // the third. Version 1 has the smallest part first, and version 6 the
+          // largest. It counts steps of 100 nanoseconds from the start of the
+          // Gregorian calendar.
+          const timestamp = third.slice(1);
+          const steps = BigInt("0x" + (version === "1" ? timestamp + second + first : first + second + timestamp));
           const start = Temporal.Instant.from("1582-10-15T00:00Z");
           return Temporal.Instant.fromEpochNanoseconds(start.epochNanoseconds + steps * 100n);
         }
