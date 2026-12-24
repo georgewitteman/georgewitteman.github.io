@@ -160,6 +160,8 @@ Keep it short and easy to scan:
   writes links into the address, so they stay out of browser history.
 - `decode/`, `text/`, `qr/`: what's pasted can be secret, so it never goes in the
   address, where it would reach the server and browser history.
+- `decode/`: the key for checking a signature is pasted in. It's never fetched
+  from the address in the token, which could be anyone's.
 - `ip/`, `time/`, `when/`, `cron/`: the form is a plain GET, so the browser
   handles the address and history.
 - `ip/`: the special ranges rarely change, and an outdated list only affects
