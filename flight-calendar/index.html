@@ -660,16 +660,22 @@
         errorMessage.scrollIntoView({ block: "nearest" });
       }
 
+      // Pasted text can have control characters (Cc), which a calendar file can't
+      // hold, or half of an emoji (Cs), which can't be put in a link.
+      function readText(input) {
+        return input.value.replace(/[\p{Cc}\p{Cs}]/gu, "").trim();
+      }
+
       // Reads and checks one flight from the form. Returns null after
       // showing an error.
       function readFlight(flightElement, number) {
-        const typedAirline = flightElement.querySelector(".airline").value.trim();
+        const typedAirline = readText(flightElement.querySelector(".airline"));
         // A known airline becomes its code; anything else is kept as typed.
         const airlineCode = codeFromField(typedAirline);
         const airline = airlines.has(airlineCode) ? airlineCode : typedAirline;
         const flight = {
           airline,
-          number: flightElement.querySelector(".number").value.trim(),
+          number: readText(flightElement.querySelector(".number")),
         };
 
         // The browser only catches an empty number, not one that's all spaces.
@@ -773,7 +779,7 @@
         errorMessage.hidden = true;
         output.hidden = true;
 
-        const confirmation = document.getElementById("confirmation").value.trim();
+        const confirmation = readText(document.getElementById("confirmation"));
         const flights = [];
         for (const [i, flightElement] of flightsContainer.querySelectorAll(".flight").entries()) {
           const flight = readFlight(flightElement, i + 1);
