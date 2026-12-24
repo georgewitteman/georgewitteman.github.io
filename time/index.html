@@ -105,12 +105,11 @@
           return unixTime;
         }
 
-        // Named zone, like 2030-03-17T12:46[America/Chicago].
-        try {
+        // Named zone, like 2030-03-17T12:46[America/Chicago]. The other kinds
+        // would ignore the brackets, even around a zone that doesn't exist.
+        if (text.includes("[")) {
           const zonedTime = Temporal.ZonedDateTime.from(text);
           return { instant: zonedTime.toInstant(), readAs: `ISO date in ${zonedTime.timeZoneId}` };
-        } catch {
-          // Not this kind. Try the next.
         }
 
         // UTC offset, like 2030-03-17T12:46-05:00, or Z for UTC.
@@ -211,7 +210,10 @@
         try {
           parsedTime = parseTime(timeText);
         } catch {
-          addElement(results, "p", "That doesn't look like a time. Try a Unix time or a date like 2030-03-17T17:46Z.", "problem");
+          const problem = timeText.includes("[")
+            ? "That date or time zone isn't valid. The zone needs a name like [America/Chicago], and has to agree with the UTC offset if there is one."
+            : "That doesn't look like a time. Try a Unix time or a date like 2030-03-17T17:46Z.";
+          addElement(results, "p", problem, "problem");
         }
         if (parsedTime !== null) {
           showTime(parsedTime, extraZone);
