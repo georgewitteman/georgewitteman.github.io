@@ -119,7 +119,7 @@
         <button type="submit">Make calendar file</button>
         <button id="start-over" type="button">Start over</button>
       </p>
-      <p id="error" role="alert" hidden></p>
+      <p id="error" class="problem" role="status" hidden></p>
     </form>
 
     <div id="output" role="status" hidden>
@@ -135,7 +135,7 @@
       </p>
     </div>
 
-    <p id="data-warning" hidden>
+    <p id="data-warning" class="warning" hidden>
       The airport and airline lists didn't load, so look up each airport's
       time zone yourself (a name like <code>America/Chicago</code>).
     </p>
@@ -153,14 +153,14 @@
 
         <div class="airport" data-end="departure">
           <label>From (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search by name or code"></label>
-          <p class="airport-note muted" role="status" hidden></p>
+          <p class="airport-note warning" role="status" hidden></p>
           <label>Departs (local time) <input class="time" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" autocomplete="off" required></label>
           <label>Time zone <input class="zone" required autocapitalize="words" list="zones" autocomplete="off" autocorrect="off" spellcheck="false"></label>
         </div>
 
         <div class="airport" data-end="arrival">
           <label>To (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search by name or code"></label>
-          <p class="airport-note muted" role="status" hidden></p>
+          <p class="airport-note warning" role="status" hidden></p>
           <label>Arrives (local time) <input class="time" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" autocomplete="off" required></label>
           <label>Time zone <input class="zone" required autocapitalize="words" list="zones" autocomplete="off" autocorrect="off" spellcheck="false"></label>
         </div>

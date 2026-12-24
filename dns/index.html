@@ -1150,10 +1150,10 @@
           return;
         }
         if (outcome.dnssecFailed === true) {
-          addElement(section, "p", describeDnssecFailure(outcome), "problem");
+          addElement(section, "p", describeDnssecFailure(outcome), "warning");
         }
         if (outcome.truncated) {
-          addElement(section, "p", "The server cut this answer short, so it may be missing records.", "problem");
+          addElement(section, "p", "The server cut this answer short, so it may be missing records.", "warning");
         }
 
         const list = addElement(section, "ul", undefined, "records");
@@ -1243,7 +1243,7 @@
           // When DNSSEC failed, that answer was fetched with validation turned off.
           const dnssecFailure = responses.find((outcome) => outcome.dnssecFailed === true);
           if (dnssecFailure) {
-            addElement(summary, "p", describeDnssecFailure(dnssecFailure), "problem");
+            addElement(summary, "p", describeDnssecFailure(dnssecFailure), "warning");
           }
           return;
         }

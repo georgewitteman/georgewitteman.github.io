@@ -337,7 +337,10 @@
         // The file's date is in UTC.
         const age = updated.until(Temporal.Now.plainDateISO("UTC"));
         if (age.days > STALE_AFTER_DAYS) {
-          meta.append(" Automatic updates may have stopped, so results may be out of date.");
+          const warning = document.createElement("p");
+          warning.className = "warning";
+          warning.textContent = "Automatic updates may have stopped, so results may be out of date.";
+          meta.after(warning);
         }
       }
 
@@ -466,7 +469,7 @@
         let ip = parseIp(text);
         detailsLink.hidden = ip === null;
         if (ip === null) {
-          showResult(section, "err", "That is not a valid IP address.");
+          showResult(section, "problem", "That is not a valid IP address.");
           return;
         }
 
@@ -486,7 +489,7 @@
           match = await findRange(ip);
         } catch (error) {
           if (checkNumber === latestCheck[section]) {
-            showResult(section, "err", error.message);
+            showResult(section, "problem", error.message);
           }
           return;
         }

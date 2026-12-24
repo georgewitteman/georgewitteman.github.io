@@ -214,9 +214,9 @@
         return child;
       }
 
-      function addRow(list, label, text) {
+      function addRow(list, label, text, className) {
         addElement(list, "dt", label);
-        addElement(list, "dd", text);
+        addElement(list, "dd", text, className);
       }
 
       function formatInZone(instant, zone) {
@@ -239,7 +239,7 @@
           try {
             addRow(list, extraZone, formatInZone(instant, extraZone));
           } catch {
-            addRow(list, extraZone, "Not a known time zone. Use a name like America/Chicago.");
+            addRow(list, extraZone, "Not a known time zone. Use a name like America/Chicago.", "problem");
           }
         }
         addRow(list, "UTC", formatInZone(instant, "UTC"));
