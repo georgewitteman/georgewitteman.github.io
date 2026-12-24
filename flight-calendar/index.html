@@ -655,6 +655,10 @@
           `To: ${airportLabel(arrival.code, arrival.airport)}`,
           "",
           `Flight time: ${formatDuration(departure.time, arrival.time)}`,
+          "",
+          // Not in the event's URL property, because iPhones show that as the
+          // event's location.
+          `Status: ${statusUrl}`,
         );
 
         // The same flight on the same day always gets the same ID, so calendars
@@ -691,7 +695,6 @@
 
         lines.push(
           `DESCRIPTION:${escapeText(description.join("\n"))}`,
-          `URL:${statusUrl}`,
           "END:VEVENT",
         );
         return lines;
