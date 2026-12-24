@@ -130,8 +130,8 @@ Keep it short and easy to scan:
   (iCloud and IP pages), `cloudflare-dns.com` (iCloud page), the DNS page's
   example DoH servers (default `cloudflare-dns.com`), and
   `mask-api.icloud.com` (ranges workflow). The DNS and IP pages' WHOIS links
-  (`bgp.he.net`) and the flight page's status link (a Google search) are only
-  links, never fetched.
+  (`bgp.he.net`), the flight page's status link (a Google search), and the
+  decoder's `jwt.io` link are only links, never fetched.
 - `flight-calendar/airports.json`: a one-time snapshot of `mwgg/Airports`
   (MIT, notice in `NOTICE.txt`), never refreshed. `airlines.json` is a short
   handwritten list of major airlines. Both are only suggestions: the page
@@ -160,8 +160,8 @@ Keep it short and easy to scan:
   writes links into the address, so they stay out of browser history.
 - `decode/`, `text/`, `qr/`: what's pasted can be secret, so it never goes in the
   address, where it would reach the server and browser history.
-- `decode/`: the key for checking a signature is pasted in. It's never fetched
-  from the address in the token, which could be anyone's.
+- `decode/`: JWT signatures aren't checked, on purpose. It takes a lot of
+  code, and wrongly calling a forged token valid is worse than no answer.
 - `ip/`, `time/`, `when/`, `cron/`: the form is a plain GET, so the browser
   handles the address and history.
 - `ip/`: the special ranges rarely change, and an outdated list only affects

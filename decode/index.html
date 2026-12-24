@@ -43,19 +43,10 @@
     <textarea id="input" rows="5" aria-label="Text to decode" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" autofocus></textarea>
     <p id="message" role="status"></p>
     <div id="results"></div>
-    <div id="signature" hidden>
-      <h3>Signature</h3>
-      <label for="key">Key to check it with: a shared secret, a PEM public key, or a JWK</label>
-      <textarea id="key" rows="3" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
-      <p id="signature-message" role="status"></p>
-    </div>
 
     <script>
       const message = document.getElementById("message");
       const results = document.getElementById("results");
-      const signatureSection = document.getElementById("signature");
-      const signatureMessage = document.getElementById("signature-message");
-      const keyInput = document.getElementById("key");
 
       function addElement(parent, tag, text = "") {
         const child = document.createElement(tag);
@@ -122,149 +113,10 @@
         { claim: "exp", label: "Expires" },
       ];
 
-      // The first two letters of a JWT's "alg", from RFC 7518 section 3.1.
-      const SIGNATURE_KINDS = {
-        HS: "HMAC",
-        RS: "RSASSA-PKCS1-v1_5",
-        PS: "RSA-PSS",
-        ES: "ECDSA",
-      };
-
-      // Turns a JWT's "alg", like "RS256", into settings for Web Crypto, or
-      // null if it isn't handled. Web Crypto ignores the settings that don't
-      // apply to the kind of signature.
-      function signatureAlgorithm(alg) {
-        const match = /^(HS|RS|PS|ES)(256|384|512)$/.exec(alg);
-        // Older versions of Safari don't support the curve ES512 needs.
-        if (match === null || alg === "ES512") {
-          return null;
-        }
-        const [, kind, bits] = match;
-        return {
-          name: SIGNATURE_KINDS[kind],
-          hash: `SHA-${bits}`,
-          namedCurve: `P-${bits}`,
-          saltLength: Number(bits) / 8,
-        };
-      }
-
-      // Returns every key the text could mean, as { format, data } for Web
-      // Crypto's importKey.
-      function readKeys(text) {
-        try {
-          // A JWK is a key as JSON (RFC 7517 section 4). Sites publish theirs
-          // as a set: { "keys": [...] } (section 5).
-          const json = JSON.parse(text);
-          if (json !== null && typeof json === "object") {
-            const jwks = Array.isArray(json.keys) ? json.keys : [json];
-            return jwks.map((jwk) => ({ format: "jwk", data: jwk }));
-          }
-        } catch {
-          // Not JSON, so it's one of the kinds below.
-        }
-
-        const pem = text.match(/^-----BEGIN PUBLIC KEY-----([^-]+)-----END PUBLIC KEY-----$/);
-        if (pem !== null) {
-          return [{ format: "spki", data: decodeBase64(pem[1]) }];
-        }
-
-        // Never treat a key file as a secret. A public key isn't secret, so
-        // anyone could forge a token by using its text as one.
-        if (text.includes("-----BEGIN")) {
-          return [];
-        }
-
-        // The same goes for a public key without its BEGIN and END lines. Those
-        // are in a format called DER: 0x30, then the length of the rest. Long
-        // ones have 0x81 or 0x82 first, for a length of one or two bytes.
-        const decoded = decodeBase64(text);
-        if (decoded !== null && decoded[0] === 0x30 && [decoded.length - 2, 0x81, 0x82].includes(decoded[1])) {
-          return [{ format: "spki", data: decoded }];
-        }
-
-        // Secrets are often stored as Base64, and nothing says which it is.
-        const keys = [{ format: "raw", data: new TextEncoder().encode(text) }];
-        if (decoded !== null) {
-          keys.push({ format: "raw", data: decoded });
-        }
-        return keys;
-      }
-
-      // Returns a message about whether the signature matches the key.
-      async function checkSignature({ alg, signedText, signature }, keyText) {
-        // The header can hold anything, and some objects can't even be turned
-        // into text without an error.
-        if (typeof alg !== "string") {
-          return "This token doesn't say how it's signed, so its signature can't be checked.";
-        }
-        if (alg === "none") {
-          return "This token isn't signed, so anyone could have made it.";
-        }
-        const algorithm = signatureAlgorithm(alg);
-        if (algorithm === null) {
-          return "This page can't check this kind of signature.";
-        }
-        if (keyText === "") {
-          return "";
-        }
-        // Browsers only offer Web Crypto on secure pages.
-        if (!crypto.subtle) {
-          return "Checking a signature only works over HTTPS.";
-        }
-
-        let isAnyKeyUsable = false;
-        for (const { format, data } of readKeys(keyText)) {
-          let key;
-          try {
-            key = await crypto.subtle.importKey(format, data, algorithm, false, ["verify"]);
-          } catch {
-            // Damaged, or for another kind of signature.
-            continue;
-          }
-          isAnyKeyUsable = true;
-          if (await crypto.subtle.verify(algorithm, key, signature, new TextEncoder().encode(signedText))) {
-            // Name the kind of key, so a public key in some unusual form that
-            // was used as a secret doesn't look like a real match.
-            const matched = algorithm.name === "HMAC"
-              ? "The signature matches this shared secret. Anyone who knows it could have made this token."
-              : "The signature matches this public key.";
-            return `${matched} The dates and other claims aren't checked.`;
-          }
-        }
-
-        if (!isAnyKeyUsable) {
-          const needed = algorithm.name === "HMAC" ? "a shared secret" : "a public key, as a JWK or starting with BEGIN PUBLIC KEY";
-          return `That key can't be used here. This token (${alg}) needs ${needed}.`;
-        }
-        return "The signature doesn't match. Either this is the wrong key, or the token was changed.";
-      }
-
-      // The JWT being shown, or null.
-      let currentJwt = null;
-
-      // Each check gets a number, so a slow one can't overwrite a newer one.
-      let latestCheckId = 0;
-
-      async function updateSignature() {
-        latestCheckId++;
-        const checkId = latestCheckId;
-        // Clear the last answer first, so it can't be taken for this token's.
-        signatureMessage.textContent = "";
-        signatureSection.hidden = currentJwt === null;
-        if (currentJwt === null) {
-          return;
-        }
-
-        const text = await checkSignature(currentJwt, keyInput.value.trim());
-        if (checkId === latestCheckId) {
-          signatureMessage.textContent = text;
-        }
-      }
-
       // A JWT is a header, a payload, and a signature, joined by dots. The
       // first two are JSON in Base64. An unsigned one ends with a dot.
       function showJwt(text) {
-        const match = text.match(/^([\w-]+)\.([\w-]+)\.([\w-]*)$/);
+        const match = text.match(/^([\w-]+)\.([\w-]+)\.[\w-]*$/);
         if (match === null) {
           return false;
         }
@@ -272,11 +124,8 @@
         let header;
         let payload;
         let claims;
-        let alg;
         try {
-          const headerText = bytesToText(decodeBase64(match[1]));
-          header = formatJson(headerText);
-          alg = JSON.parse(headerText).alg;
+          header = formatJson(bytesToText(decodeBase64(match[1])));
           const payloadText = bytesToText(decodeBase64(match[2]));
           payload = formatJson(payloadText);
           claims = JSON.parse(payloadText);
@@ -290,7 +139,9 @@
         }
 
         addElement(results, "h2", "JWT");
-        addElement(results, "p", "Anyone can write one of these, so don't trust it unless its signature matches (below).");
+        const warning = addElement(results, "p", "The signature isn't checked, so this could be forged. You can check it at ");
+        addElement(warning, "a", "jwt.io").href = "https://jwt.io/";
+        warning.append(".");
 
         const times = addElement(results, "dl");
         for (const { claim, label } of JWT_TIMES) {
@@ -313,13 +164,6 @@
         addElement(results, "pre", header);
         addElement(results, "h3", "Payload");
         addElement(results, "pre", payload);
-
-        // The signature covers everything before the last dot, as written.
-        currentJwt = {
-          alg,
-          signedText: `${match[1]}.${match[2]}`,
-          signature: decodeBase64(match[3]) ?? new Uint8Array(),
-        };
         return true;
       }
 
@@ -429,7 +273,6 @@
       function decode(text) {
         results.replaceChildren();
         message.textContent = "";
-        currentJwt = null;
         if (text === "") {
           return;
         }
@@ -445,9 +288,7 @@
 
       document.getElementById("input").addEventListener("input", (event) => {
         decode(event.target.value.trim());
-        updateSignature();
       });
-      keyInput.addEventListener("input", updateSignature);
     </script>
   </body>
 </html>
