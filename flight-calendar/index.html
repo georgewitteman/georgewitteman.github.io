@@ -175,12 +175,23 @@
       const airports = new Map();
       const airlines = new Map();
 
+      // Describes a time zone in the visitor's language, like "New York, Eastern
+      // Time" for America/New_York.
+      function describeZone(zone) {
+        const city = zone.split("/").pop().replaceAll("_", " ");
+        // "longGeneric" is the name without "Standard" or "Daylight".
+        const formatter = new Intl.DateTimeFormat(undefined, { timeZone: zone, timeZoneName: "longGeneric" });
+        const zoneName = formatter.formatToParts().find((part) => part.type === "timeZoneName").value;
+        return `${city}, ${zoneName}`;
+      }
+
       // Offer the known time zone names as suggestions, if the browser can list them.
       if (typeof Intl.supportedValuesOf === "function") {
         const zoneList = document.getElementById("zones");
         for (const zone of Intl.supportedValuesOf("timeZone")) {
           const option = document.createElement("option");
           option.value = zone;
+          option.label = describeZone(zone);
           zoneList.append(option);
         }
       }

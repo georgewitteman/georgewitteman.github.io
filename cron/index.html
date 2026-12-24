@@ -265,11 +265,22 @@
         addElement(results, "p", "Some systems treat times that a clock change skips or repeats differently.", "muted");
       }
 
+      // Describes a time zone in the visitor's language, like "New York, Eastern
+      // Time" for America/New_York.
+      function describeZone(zone) {
+        const city = zone.split("/").pop().replaceAll("_", " ");
+        // "longGeneric" is the name without "Standard" or "Daylight".
+        const formatter = new Intl.DateTimeFormat(undefined, { timeZone: zone, timeZoneName: "longGeneric" });
+        const zoneName = formatter.formatToParts().find((part) => part.type === "timeZoneName").value;
+        return `${city}, ${zoneName}`;
+      }
+
       // Suggest every time zone the browser knows, and UTC, which not every
       // browser includes.
       for (const zone of new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])) {
         const option = document.createElement("option");
         option.value = zone;
+        option.label = describeZone(zone);
         document.getElementById("zones").append(option);
       }
 

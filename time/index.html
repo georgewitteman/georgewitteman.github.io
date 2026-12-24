@@ -238,9 +238,20 @@
         addRow(list, "Read as", readAs);
       }
 
+      // Describes a time zone in the visitor's language, like "New York, Eastern
+      // Time" for America/New_York.
+      function describeZone(zone) {
+        const city = zone.split("/").pop().replaceAll("_", " ");
+        // "longGeneric" is the name without "Standard" or "Daylight".
+        const formatter = new Intl.DateTimeFormat(undefined, { timeZone: zone, timeZoneName: "longGeneric" });
+        const zoneName = formatter.formatToParts().find((part) => part.type === "timeZoneName").value;
+        return `${city}, ${zoneName}`;
+      }
+
       for (const zone of Intl.supportedValuesOf("timeZone")) {
         const option = document.createElement("option");
         option.value = zone;
+        option.label = describeZone(zone);
         document.getElementById("zones").append(option);
       }
 
