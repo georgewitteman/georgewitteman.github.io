@@ -450,6 +450,11 @@
       });
 
       function isValidZone(zone) {
+        // Browsers also accept offsets like +05:30, but a calendar file can't
+        // use one as a zone name. Real names all start with a letter.
+        if (!/^[a-z]/i.test(zone)) {
+          return false;
+        }
         try {
           new Intl.DateTimeFormat("en-US", { timeZone: zone });
           return true;
