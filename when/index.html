@@ -114,7 +114,7 @@
       const localZone = isZoneUnknown ? "UTC" : detectedZone;
       document.getElementById("unknown-zone").hidden = !isZoneUnknown;
 
-      function addElement(parent, tag, text, className = "") {
+      function addElement(parent, tag, text = "", className = "") {
         const child = document.createElement(tag);
         child.textContent = text;
         child.className = className;
@@ -146,7 +146,7 @@
           return;
         }
 
-        const list = addElement(results, "dl", "");
+        const list = addElement(results, "dl");
         addTime(list, `Your time (${localZone})`, originalTime.withTimeZone(localZone));
         // equals() knows when two names are the same zone, like Asia/Kolkata and
         // Asia/Calcutta.
@@ -174,8 +174,9 @@
         return `${city}, ${zoneName}`;
       }
 
-      // Suggest every time zone the browser knows.
-      for (const zone of Intl.supportedValuesOf("timeZone")) {
+      // Suggest every time zone the browser knows, and UTC, which not every
+      // browser includes.
+      for (const zone of new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])) {
         const option = document.createElement("option");
         option.value = zone;
         option.label = describeZone(zone);

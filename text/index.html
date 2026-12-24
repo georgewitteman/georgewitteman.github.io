@@ -133,9 +133,10 @@
         return "U+" + character.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
       }
 
-      function addElement(parent, tag, text = "") {
+      function addElement(parent, tag, text = "", className = "") {
         const child = document.createElement(tag);
         child.textContent = text;
+        child.className = className;
         parent.append(child);
         return child;
       }

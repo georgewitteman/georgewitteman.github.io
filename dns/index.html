@@ -395,14 +395,10 @@
         ].join(", ") + ".";
       }
 
-      function addElement(parent, tag, text, className) {
+      function addElement(parent, tag, text = "", className = "") {
         const child = document.createElement(tag);
-        if (text !== undefined) {
-          child.textContent = text;
-        }
-        if (className) {
-          child.className = className;
-        }
+        child.textContent = text;
+        child.className = className;
         parent.append(child);
         return child;
       }
@@ -1156,7 +1152,7 @@
           addElement(section, "p", "The server cut this answer short, so it may be missing records.", "warning");
         }
 
-        const list = addElement(section, "ul", undefined, "records");
+        const list = addElement(section, "ul", "", "records");
         for (const record of sortRecords(outcome.records)) {
           renderRecord(list, recordType, record, queryName);
         }

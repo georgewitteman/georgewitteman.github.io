@@ -225,7 +225,7 @@
       const localZone = isZoneUnknown ? "UTC" : detectedZone;
       document.getElementById("unknown-zone").hidden = !isZoneUnknown;
 
-      function addElement(parent, tag, text, className = "") {
+      function addElement(parent, tag, text = "", className = "") {
         const child = document.createElement(tag);
         child.textContent = text;
         child.className = className;
@@ -251,7 +251,7 @@
 
       function showSchedule(schedule, startTime) {
         addElement(results, "h2", "Runs when these all match");
-        const list = addElement(results, "dl", "");
+        const list = addElement(results, "dl");
         for (const field of FIELDS) {
           addElement(list, "dt", field.label);
           addElement(list, "dd", describeField(schedule[field.key], field));
@@ -267,7 +267,7 @@
           return;
         }
 
-        const runList = addElement(results, "ol", "");
+        const runList = addElement(results, "ol");
         for (const run of runs) {
           const item = addElement(runList, "li", formatRun(run));
           if (run.timeZoneId !== localZone) {

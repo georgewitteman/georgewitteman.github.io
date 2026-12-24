@@ -192,15 +192,13 @@
         return `${city}, ${zoneName}`;
       }
 
-      // Offer the known time zone names as suggestions, if the browser can list them.
-      if (typeof Intl.supportedValuesOf === "function") {
-        const zoneList = document.getElementById("zones");
-        for (const zone of Intl.supportedValuesOf("timeZone")) {
-          const option = document.createElement("option");
-          option.value = zone;
-          option.label = describeZone(zone);
-          zoneList.append(option);
-        }
+      // Suggest every time zone the browser knows, and UTC, which not every
+      // browser includes.
+      for (const zone of new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])) {
+        const option = document.createElement("option");
+        option.value = zone;
+        option.label = describeZone(zone);
+        document.getElementById("zones").append(option);
       }
 
       async function loadJson(url) {
@@ -405,11 +403,13 @@
         const oldestAllowed = Temporal.Now.instant().subtract(draftMaxAge).epochMilliseconds;
         if (!draft || !Array.isArray(draft.flights) || draft.flights.length === 0 || draft.savedAt < oldestAllowed) {
           clearDraft();
-          addFlight("", "", "", "");
+          fillForm(EMPTY_FORM);
           return;
         }
         fillForm(draft);
       }
+
+      const EMPTY_FORM = { flights: [{}] };
 
       function fillForm(draft) {
         flightsContainer.replaceChildren();
@@ -452,11 +452,9 @@
           return;
         }
         clearDraft();
-        flightsContainer.replaceChildren();
-        document.getElementById("confirmation").value = "";
+        fillForm(EMPTY_FORM);
         errorMessage.hidden = true;
         output.hidden = true;
-        addFlight("", "", "", "");
       });
 
       // Each time is a number of days from the first departure, then the time.
