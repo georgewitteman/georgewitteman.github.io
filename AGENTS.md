@@ -139,7 +139,7 @@ Keep it short and easy to scan:
 - `flight-calendar/`: the `.ics` uses `TZID` times with a `VTIMEZONE`
   generated from `Temporal` for each zone, so no zone rules are bundled. The
   departure airport gets Apple's structured location so Calendar links it to
-  Maps. It's undocumented: leave out `X-ADDRESS`, which can break the link.
+  Maps. It's undocumented: leave out `X-ADDRESS`, which breaks the link.
 - `icloud-private-relay/ranges.csv`: Apple's list, saved as-is (fields may
   be quoted). The daily workflow rejects downloads that don't look like the
   usual list; if it stops, the page keeps working with older data.
