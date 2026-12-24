@@ -55,12 +55,15 @@
       .muted {
         opacity: 0.7;
       }
+      .warning {
+        color: light-dark(#a35200, orange);
+      }
     </style>
   </head>
   <body>
     <p><a href="../">&larr; Home</a></p>
     <h1>Time zone link</h1>
-    <p id="unknown-zone" hidden>Your browser can't tell your time zone, so this page uses UTC instead.</p>
+    <p id="unknown-zone" class="warning" hidden>Your browser can't tell your time zone, so this page uses UTC instead.</p>
     <div id="results"></div>
     <p>Pick a time to get a link that shows it in each person's own time zone.</p>
 
@@ -148,7 +151,7 @@
           const note = isRepeated
             ? `The time in this link happens twice in ${originalTime.timeZoneId}, because clocks move back. This is the first one.`
             : `The time in this link doesn't exist in ${originalTime.timeZoneId}, because clocks move forward past it. The time shown is later by the amount they move.`;
-          addElement(results, "p", note);
+          addElement(results, "p", note, "warning");
         }
         addElement(results, "p", "To share this time, send someone this page's address.");
       }
@@ -178,7 +181,7 @@
         // time, so what's shown always matches the form.
         showTime(document.getElementById("time").value, zone);
         if (timeText !== linkTime) {
-          addElement(results, "p", "The time in this link has seconds, which this page leaves out.");
+          addElement(results, "p", "The time in this link has seconds, which this page leaves out.", "warning");
         }
       }
 

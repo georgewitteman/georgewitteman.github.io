@@ -37,6 +37,8 @@ it sits unmaintained. Every change should be judged against that.
   Keep styling minimal too: browser defaults plus a few lines of CSS.
 - **Dark mode comes from the browser.** Each page has the `color-scheme`
   meta tag. Only colors the page sets itself need `light-dark()`.
+- **Errors are red and warnings are orange.** A warning is for when the page
+  still gives an answer, but changed or assumed something.
 - **Keep accessibility simple.** Native elements, a label on every control,
   readable contrast, and `role="status"` on short messages that appear or
   change. Nothing more elaborate.

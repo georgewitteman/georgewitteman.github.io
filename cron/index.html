@@ -36,12 +36,15 @@
       .problem {
         color: light-dark(firebrick, lightcoral);
       }
+      .warning {
+        color: light-dark(#a35200, orange);
+      }
     </style>
   </head>
   <body>
     <p><a href="../">&larr; Home</a></p>
     <h1>Cron explainer</h1>
-    <p id="unknown-zone" hidden>Your browser can't tell your time zone, so this page uses UTC instead.</p>
+    <p id="unknown-zone" class="warning" hidden>Your browser can't tell your time zone, so this page uses UTC instead.</p>
 
     <!-- With no script involved, submitting loads this page again with the
          fields in its address, so links, Back, and reloading all work. -->

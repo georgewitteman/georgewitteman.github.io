@@ -37,12 +37,15 @@
       .muted {
         opacity: 0.7;
       }
+      .warning {
+        color: light-dark(#a35200, orange);
+      }
     </style>
   </head>
   <body>
     <p><a href="../">&larr; Home</a></p>
     <h1>Decoder</h1>
-    <p id="unknown-zone" hidden>Your browser can't tell your time zone, so this page uses UTC instead.</p>
+    <p id="unknown-zone" class="warning" hidden>Your browser can't tell your time zone, so this page uses UTC instead.</p>
     <p>Paste a JWT, Base64, URL-encoded text, or a UUID to see what's inside. It never leaves this page.</p>
     <textarea id="input" rows="5" aria-label="Text to decode" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" autofocus></textarea>
     <p>
