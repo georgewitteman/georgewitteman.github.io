@@ -633,6 +633,15 @@
         return flight;
       }
 
+      // A new random ID in hex, even for the same flight. iPhones silently
+      // ignore an event whose ID they already have, so a corrected file
+      // couldn't be added. crypto.randomUUID() would be shorter, but it's
+      // missing on pages served over plain http.
+      function randomId() {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      }
+
       function buildEvent(flight, confirmation) {
         const { departure, arrival } = flight;
         const designator = flight.airline ? `${flight.airline} ${flight.number}` : flight.number;
@@ -661,19 +670,9 @@
           `Status: ${statusUrl}`,
         );
 
-        // The same flight on the same day always gets the same ID, so calendars
-        // can update it instead of adding a copy. The airline can be any text,
-        // so only its letters and digits are used.
-        const flightId = [
-          departure.time.toPlainDate().toString(),
-          designator.replace(/[^a-z0-9]/gi, ""),
-          departure.code,
-          arrival.code,
-        ].join("-");
-
         const lines = [
           "BEGIN:VEVENT",
-          `UID:${flightId}@flight-calendar`,
+          `UID:${randomId()}@flight-calendar`,
           `DTSTAMP:${formatNow()}`,
           `DTSTART;TZID=${departure.time.timeZoneId}:${formatLocal(departure.time)}`,
           `DTEND;TZID=${arrival.time.timeZoneId}:${formatLocal(arrival.time)}`,
