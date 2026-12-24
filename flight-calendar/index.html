@@ -662,6 +662,13 @@
         return flight;
       }
 
+      // A random ID in hex. crypto.randomUUID() would be shorter, but it's
+      // missing on pages served over plain http.
+      function randomId() {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      }
+
       function buildEvent(flight, confirmation) {
         const { departure, arrival } = flight;
         const designator = flight.airline ? `${flight.airline} ${flight.number}` : flight.number;
@@ -688,7 +695,7 @@
 
         const lines = [
           "BEGIN:VEVENT",
-          `UID:${crypto.randomUUID()}@flight-calendar`,
+          `UID:${randomId()}@flight-calendar`,
           `DTSTAMP:${formatUtc(Date.now())}`,
           `DTSTART;TZID=${departure.zone}:${formatLocal(Date.parse(departure.time + ":00Z"))}`,
           `DTEND;TZID=${arrival.zone}:${formatLocal(Date.parse(arrival.time + ":00Z"))}`,
