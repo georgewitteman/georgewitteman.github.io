@@ -41,6 +41,7 @@
   <body>
     <p><a href="../">&larr; Home</a></p>
     <h1>Cron explainer</h1>
+    <p id="unknown-zone" hidden>Your browser can't tell your time zone, so this page uses UTC instead.</p>
 
     <!-- With no script involved, submitting loads this page again with the
          fields in its address, so links, Back, and reloading all work. -->
@@ -199,6 +200,13 @@
 
       const results = document.getElementById("results");
 
+      // Browsers that can't tell the visitor's time zone call it "Etc/Unknown",
+      // which can't be used to work out a time.
+      const detectedZone = Temporal.Now.timeZoneId();
+      const isZoneUnknown = detectedZone === "Etc/Unknown";
+      const localZone = isZoneUnknown ? "UTC" : detectedZone;
+      document.getElementById("unknown-zone").hidden = !isZoneUnknown;
+
       function addElement(parent, tag, text, className = "") {
         const child = document.createElement(tag);
         child.textContent = text;
@@ -241,7 +249,6 @@
           return;
         }
 
-        const localZone = Temporal.Now.timeZoneId();
         const runList = addElement(results, "ol", "");
         for (const run of runs) {
           const item = addElement(runList, "li", formatRun(run));
@@ -266,7 +273,7 @@
       // Fill in the form from the address, or with the visitor's own zone.
       const parameters = new URLSearchParams(location.search);
       const cronText = (parameters.get("cron") ?? "").trim();
-      const zone = (parameters.get("zone") ?? Temporal.Now.timeZoneId()).trim();
+      const zone = (parameters.get("zone") ?? localZone).trim();
       document.getElementById("cron").value = cronText;
       document.getElementById("zone").value = zone;
 

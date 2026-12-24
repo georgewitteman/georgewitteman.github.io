@@ -42,6 +42,7 @@
   <body>
     <p><a href="../">&larr; Home</a></p>
     <h1>Timestamp converter</h1>
+    <p id="unknown-zone" hidden>Your browser can't tell your time zone, so this page uses UTC instead.</p>
 
     <!-- With no script involved, submitting loads this page again with the
          fields in its address, so links, Back, and reloading all work. -->
@@ -143,7 +144,7 @@
         }
 
         // No zone, like 2030-03-17T12:46 or 2030-03-17.
-        const localTime = Temporal.PlainDateTime.from(text).toZonedDateTime(Temporal.Now.timeZoneId());
+        const localTime = Temporal.PlainDateTime.from(text).toZonedDateTime(localZone);
         return { instant: localTime.toInstant(), readAs: "ISO date in your time zone, since it doesn't name one" };
       }
 
@@ -181,6 +182,13 @@
 
       const results = document.getElementById("results");
 
+      // Browsers that can't tell the visitor's time zone call it "Etc/Unknown",
+      // which can't be used to work out a time.
+      const detectedZone = Temporal.Now.timeZoneId();
+      const isZoneUnknown = detectedZone === "Etc/Unknown";
+      const localZone = isZoneUnknown ? "UTC" : detectedZone;
+      document.getElementById("unknown-zone").hidden = !isZoneUnknown;
+
       function addElement(parent, tag, text, className = "") {
         const child = document.createElement(tag);
         child.textContent = text;
@@ -207,7 +215,6 @@
       }
 
       function showTime({ instant, readAs }, extraZone) {
-        const localZone = Temporal.Now.timeZoneId();
         const list = addElement(results, "dl", "");
 
         addRow(list, `Your time (${localZone})`, formatInZone(instant, localZone));
@@ -219,7 +226,7 @@
           }
         }
         addRow(list, "UTC", formatInZone(instant, "UTC"));
-        addRow(list, "From now", describeDistance(Temporal.Now.zonedDateTimeISO(), instant.toZonedDateTimeISO(localZone)));
+        addRow(list, "From now", describeDistance(Temporal.Now.zonedDateTimeISO(localZone), instant.toZonedDateTimeISO(localZone)));
         addRow(list, "ISO 8601", instant.toString());
         // Rounds down, like epochMilliseconds does, so that times before 1970
         // agree with each other.

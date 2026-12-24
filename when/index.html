@@ -60,6 +60,7 @@
   <body>
     <p><a href="../">&larr; Home</a></p>
     <h1>Time zone link</h1>
+    <p id="unknown-zone" hidden>Your browser can't tell your time zone, so this page uses UTC instead.</p>
     <div id="results"></div>
     <p>Pick a time to get a link that shows it in each person's own time zone.</p>
 
@@ -98,7 +99,9 @@
       // Browsers that can't tell the visitor's time zone call it "Etc/Unknown",
       // which can't be used to work out a time.
       const detectedZone = Temporal.Now.timeZoneId();
-      const localZone = detectedZone === "Etc/Unknown" ? "UTC" : detectedZone;
+      const isZoneUnknown = detectedZone === "Etc/Unknown";
+      const localZone = isZoneUnknown ? "UTC" : detectedZone;
+      document.getElementById("unknown-zone").hidden = !isZoneUnknown;
 
       function addElement(parent, tag, text, className = "") {
         const child = document.createElement(tag);

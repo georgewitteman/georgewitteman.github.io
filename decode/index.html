@@ -42,6 +42,7 @@
   <body>
     <p><a href="../">&larr; Home</a></p>
     <h1>Decoder</h1>
+    <p id="unknown-zone" hidden>Your browser can't tell your time zone, so this page uses UTC instead.</p>
     <p>Paste a JWT, Base64, URL-encoded text, or a UUID to see what's inside. It never leaves this page.</p>
     <textarea id="input" rows="5" aria-label="Text to decode" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" autofocus></textarea>
     <p>
@@ -77,6 +78,13 @@
       const message = document.getElementById("message");
       const results = document.getElementById("results");
 
+      // Browsers that can't tell the visitor's time zone call it "Etc/Unknown",
+      // which can't be used to work out a time.
+      const detectedZone = Temporal.Now.timeZoneId();
+      const isZoneUnknown = detectedZone === "Etc/Unknown";
+      const localZone = isZoneUnknown ? "UTC" : detectedZone;
+      document.getElementById("unknown-zone").hidden = !isZoneUnknown;
+
       function addElement(parent, tag, text = "") {
         const child = document.createElement(tag);
         child.textContent = text;
@@ -88,7 +96,7 @@
       function addTime(list, label, instant) {
         addElement(list, "dt", label);
         const link = addElement(addElement(list, "dd"), "a");
-        link.textContent = instant.toZonedDateTimeISO(Temporal.Now.timeZoneId()).toLocaleString(undefined, { dateStyle: "full", timeStyle: "long" });
+        link.textContent = instant.toZonedDateTimeISO(localZone).toLocaleString(undefined, { dateStyle: "full", timeStyle: "long" });
         // Not a Unix time, because that page guesses its unit from its length.
         link.href = `../time/?t=${encodeURIComponent(instant.toString())}`;
       }
