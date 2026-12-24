@@ -34,20 +34,19 @@ it sits unmaintained. Every change should be judged against that.
   defense against script injection, so headers or CSP aren't needed.
 - **Keep it minimal.** Small diffs, few files, no abstractions or features
   nobody asked for. Use relative links so the site works under any path.
+- **CSS has to survive browsers changing their default styles.** Styling for
+  looks is fine when the page draws the thing itself, like text, spacing, and
+  layout.
 - **Leave how form controls look to the browser.** They'll differ between
-  browsers, and that's fine. Only set what makes them work: font size, width,
-  and space. Never set their border, background, or `appearance`, which turns
-  off the browser's own drawing and needs fixes for each browser. Don't add CSS
-  for one browser.
+  browsers, and that's fine. Only set their font, width, and spacing. Never set
+  their border, background, or `appearance`, which turns off the browser's own
+  drawing and needs fixes for each browser that later break.
 - **Every tool has the same basic CSS.** Each tool's CSS starts with the same
   rules, up to `.warning`. Change them in every tool at once, and put anything
   only one tool needs after them.
 - **Use a `<select>` for a fixed set of choices**, like time zones. Suggestions
   (`<datalist>`) are awkward on iPhones, so they're only for fields that accept
   other text too.
-- **Style only what has a purpose beyond looks**, like lining up labels so a form
-  is quicker to read, or space between results. Otherwise use the browser's
-  defaults.
 - **Dark mode comes from the browser.** Each page has the `color-scheme`
   meta tag. Only colors the page sets itself need `light-dark()`.
 - **Errors are red and warnings are orange.** A warning is for when the page

@@ -34,6 +34,9 @@
       button {
         margin: 0.125rem 0;
       }
+      .muted {
+        opacity: 0.7;
+      }
       .problem {
         color: light-dark(firebrick, lightcoral);
       }
@@ -64,7 +67,7 @@
     </p>
 
     <p>
-      Example:
+      <span class="muted">Example:</span>
       <button type="button" data-example="roundTrip">Round trip</button>
     </p>
     <details>
@@ -104,7 +107,7 @@
         &middot;
         <a id="open">Open in Calendar</a>
       </p>
-      <p>
+      <p class="muted">
         On an iPhone or iPad, "Open in Calendar" shows the events with an
         "Add All" button. "Download" saves the file to open or keep.
       </p>

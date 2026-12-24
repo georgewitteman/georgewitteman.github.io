@@ -34,16 +34,35 @@
       button {
         margin: 0.125rem 0;
       }
+      .muted {
+        opacity: 0.7;
+      }
       .problem {
         color: light-dark(firebrick, lightcoral);
       }
       .warning {
         color: light-dark(#a35200, orange);
       }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .row input {
+        flex: 1;
+        min-width: 0;
+      }
+      code {
+        font-family: ui-monospace, monospace;
+        font-size: 0.875rem;
+      }
+      dt {
+        opacity: 0.7;
+      }
       /* Small enough that a full IPv6 address fits on one line on a phone. */
       dd {
         margin: 0 0 0.75rem;
-        font-family: monospace;
+        font-family: ui-monospace, monospace;
         font-size: 0.875rem;
       }
       /* Lines of binary only break between groups. */
@@ -59,12 +78,12 @@
 
     <!-- With no script involved, submitting loads this page again with ?ip=
          in its address, so links, Back, and reloading all work. -->
-    <form>
-      <p><input id="ip" name="ip" required aria-label="IP address or range" placeholder="e.g. 192.0.2.130/24" inputmode="url" enterkeyhint="go" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"></p>
+    <form class="row">
+      <input id="ip" name="ip" required aria-label="IP address or range" placeholder="e.g. 192.0.2.130/24" inputmode="url" enterkeyhint="go" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
       <button>Show</button>
     </form>
     <p>
-      Examples:
+      <span class="muted">Examples:</span>
       <a href="?ip=192.0.2.130/24">IPv4</a>
       &middot;
       <a href="?ip=2001:db8:1234:5678::1/48">IPv6</a>
@@ -341,7 +360,7 @@
       }
 
       // Shows the bits in the groups the address is written in. In a range,
-      // the network part is bold.
+      // the network part is bold and the rest is faded.
       function showBinary(list, { version, value, prefixLength }) {
         const groupLength = version === 4 ? 8 : 16;
         const separator = version === 4 ? "." : ":";
@@ -357,7 +376,7 @@
             // from the end instead.
             const networkBits = Math.max(0, prefixLength - index * groupLength);
             addElement(group, "strong", bits.slice(0, networkBits));
-            group.append(bits.slice(networkBits));
+            addElement(group, "span", bits.slice(networkBits), "muted");
           }
           if (index < groups.length - 1) {
             group.append(separator);
@@ -365,7 +384,7 @@
         });
 
         if (prefixLength !== null) {
-          addElement(results, "p", `In binary, the bold bits are the network (the /${prefixLength}) and the rest are the address within it.`);
+          addElement(results, "p", `In binary, the bold bits are the network (the /${prefixLength}) and the faded bits are the address within it.`, "muted");
         }
       }
 

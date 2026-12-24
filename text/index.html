@@ -34,6 +34,9 @@
       button {
         margin: 0.125rem 0;
       }
+      .muted {
+        opacity: 0.7;
+      }
       .problem {
         color: light-dark(firebrick, lightcoral);
       }
@@ -55,7 +58,7 @@
     <!-- Unusual characters are written as &#x codes, since they're invisible or
          easy to mix up with keyboard ones. -->
     <p>
-      Examples:
+      <span class="muted">Examples:</span>
       <button type="button" data-example="ex&#x430;mple.com">Lookalike letter</button>
       <button type="button" data-example="Hello&#x200b; world">Invisible character</button>
       <button type="button" data-example="&#x201c;It&#x2019;s here&#x201d;">Curly quotes</button>

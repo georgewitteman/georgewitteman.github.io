@@ -34,11 +34,27 @@
       button {
         margin: 0.125rem 0;
       }
+      .muted {
+        opacity: 0.7;
+      }
       .problem {
         color: light-dark(firebrick, lightcoral);
       }
       .warning {
         color: light-dark(#a35200, orange);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .row input {
+        flex: 1;
+        min-width: 0;
+      }
+      code {
+        font-family: ui-monospace, monospace;
+        font-size: 0.875rem;
       }
       .records {
         list-style: none;
@@ -64,10 +80,12 @@
     <!-- novalidate stops the browser blocking the form over a server that
          isn't a URL, so the page can say what's wrong instead. -->
     <form id="form" novalidate>
-      <p><input id="name" aria-label="Domain name or IP address" placeholder="e.g. example.com" inputmode="url" enterkeyhint="search" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"></p>
-      <button>Look up</button>
+      <p class="row">
+        <input id="name" aria-label="Domain name or IP address" placeholder="e.g. example.com" inputmode="url" enterkeyhint="search" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
+        <button>Look up</button>
+      </p>
       <p>
-        Examples:
+        <span class="muted">Examples:</span>
         <button type="button" data-example="example.com">example.com</button>
         <button id="this-site-example" type="button" data-example="">This site</button>
         <button type="button" data-example="_dmarc.example.com">_dmarc.example.com</button>
@@ -93,10 +111,10 @@
       </details>
       <details id="server-settings">
         <summary>Server</summary>
-        <p>
+        <p class="row">
           <input id="server" type="url" aria-label="Server address" enterkeyhint="search" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
         </p>
-        <p id="server-examples">Examples:</p>
+        <p id="server-examples"><span class="muted">Examples:</span></p>
       </details>
     </form>
 
@@ -1092,12 +1110,12 @@
           details.push("For " + withoutTrailingDot(record.name));
         }
         details.push("TTL " + formatTtl(record.ttl));
-        addElement(row, "div", details.join(" · "));
+        addElement(row, "div", details.join(" · "), "muted");
 
         if (recordType.name === "SOA") {
           const soa = describeSoa(record.data);
           if (soa) {
-            addElement(row, "div", soa);
+            addElement(row, "div", soa, "muted");
           }
         }
       }
@@ -1116,7 +1134,7 @@
         const section = addElement(results, "section");
         const heading = recordCount === 1 ? "1 record" : recordCount + " records";
         addElement(section, "h2", recordType.name + " (" + heading + ")");
-        addElement(section, "p", recordType.description);
+        addElement(section, "p", recordType.description, "muted");
 
         if (!isAnswer(outcome)) {
           addElement(section, "p", describeProblem(outcome), "problem");
@@ -1258,7 +1276,7 @@
           addElement(summary, "p", dnssec.text, dnssec.isProblem ? "problem" : undefined);
         }
         if (empty.length > 0) {
-          addElement(summary, "p", "No records: " + empty.join(", ") + ".");
+          addElement(summary, "p", "No records: " + empty.join(", ") + ".", "muted");
         }
         if (withRecords.length === 0 && failed.length === 0) {
           addElement(summary, "p", "No records found.");
