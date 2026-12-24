@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Text inspector</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        max-width: 40rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      textarea {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 0.25rem 0.5rem;
+        /* Form controls default to a smaller font. Match the page instead,
+           which also stops iOS Safari zooming in on focus (it zooms below 16px). */
+        font: inherit;
+      }
+      th,
+      td {
+        padding: 0.125rem 1rem 0.125rem 0;
+        text-align: left;
+      }
+      .problem {
+        color: light-dark(firebrick, lightcoral);
+      }
+    </style>
+  </head>
+  <body>
+    <p><a href="../">&larr; Home</a></p>
+    <h1>Text inspector</h1>
+    <p>Paste text to find invisible and lookalike characters. It never leaves this page.</p>
+    <textarea id="input" rows="5" aria-label="Text to inspect" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" autofocus></textarea>
+    <p id="summary" role="status"></p>
+    <ul id="findings"></ul>
+    <table id="characters" hidden>
+      <thead>
+        <tr><th>Character</th><th>Code point</th><th>Note</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="cut-off" hidden></p>
+
+    <script>
+      // Enough to look through by hand, and few enough to stay fast. The
+      // findings still cover all of the text.
+      const MAX_ROWS = 1000;
+
+      // Characters that are normal but can't be seen in the table.
+      const BLANK_NAMES = new Map([
+        [" ", "space"],
+        ["\t", "tab"],
+        ["\n", "line break"],
+      ]);
+
+      // Common troublemakers, by name. Written as \u codes because the
+      // characters themselves are invisible or easy to mix up.
+      const SUSPICIOUS_NAMES = new Map([
+        ["\u00a0", "non-breaking space"],
+        ["\u00ad", "soft hyphen, invisible unless a line breaks at it"],
+        ["\u200b", "zero-width space, invisible"],
+        ["\u200c", "zero-width non-joiner, invisible"],
+        ["\u200d", "zero-width joiner, invisible, used inside some emoji"],
+        ["\u200e", "left-to-right mark, invisible"],
+        ["\u200f", "right-to-left mark, invisible"],
+        ["\u202f", "narrow non-breaking space"],
+        ["\u2060", "word joiner, invisible"],
+        ["\ufeff", "byte order mark, invisible"],
+        ["\u2018", "curly quote, not '"],
+        ["\u2019", "curly quote or apostrophe, not '"],
+        ["\u201c", "curly quote, not \""],
+        ["\u201d", "curly quote, not \""],
+        ["\u2010", "typographic hyphen, not -"],
+        ["\u2011", "non-breaking hyphen, not -"],
+        ["\u2013", "en dash, not -"],
+        ["\u2014", "em dash, not -"],
+        ["\u2212", "minus sign, not -"],
+        ["\u2026", "ellipsis, one character instead of three dots"],
+        ["\ufffd", "stands in for a character that was lost"],
+      ]);
+
+      // Everything else suspicious, by what kind of character it is. \p{...}
+      // matches a Unicode property, which the browser knows for every
+      // character. The first match wins.
+      const SUSPICIOUS_KINDS = [
+        [/\p{Control}/u, "control character, invisible"],
+        [/\p{Default_Ignorable_Code_Point}|\p{Format}/u, "invisible character"],
+        [/\p{Separator}/u, "unusual space or line break"],
+        [/\p{Script=Inherited}/u, "mark that attaches to the character before it"],
+        [/\p{Surrogate}/u, "half of a broken character"],
+        [/\p{Private_Use}/u, "custom character that depends on the font"],
+        [/\p{Unassigned}/u, "character this browser doesn't know"],
+      ];
+
+      // The alphabets with letters that look the same, like Latin "a" and
+      // Cyrillic "\u0430".
+      const LOOKALIKE_ALPHABETS = [
+        ["Latin", /\p{Script=Latin}/u],
+        ["Cyrillic", /\p{Script=Cyrillic}/u],
+        ["Greek", /\p{Script=Greek}/u],
+      ];
+
+      // Returns what's suspicious about a character, or null.
+      function findProblem(character) {
+        if (BLANK_NAMES.has(character)) {
+          return null;
+        }
+        if (SUSPICIOUS_NAMES.has(character)) {
+          return SUSPICIOUS_NAMES.get(character);
+        }
+        const kind = SUSPICIOUS_KINDS.find(([pattern]) => pattern.test(character));
+        return kind === undefined ? null : kind[1];
+      }
+
+      // Returns the names of the lookalike alphabets used in the text.
+      function findAlphabets(text) {
+        return LOOKALIKE_ALPHABETS.filter(([, pattern]) => pattern.test(text)).map(([name]) => name);
+      }
+
+      // Formats like U+00E9.
+      function formatCodePoint(character) {
+        return "U+" + character.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
+      }
+
+      function addElement(parent, tag, text = "", className = "") {
+        const child = document.createElement(tag);
+        child.textContent = text;
+        child.className = className;
+        parent.append(child);
+        return child;
+      }
+
+      const summary = document.getElementById("summary");
+      const findings = document.getElementById("findings");
+      const table = document.getElementById("characters");
+      const rows = document.getElementById("rows");
+      const cutOff = document.getElementById("cut-off");
+
+      function countOf(count, noun) {
+        return `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`;
+      }
+
+      function inspect(text) {
+        findings.replaceChildren();
+        rows.replaceChildren();
+        table.hidden = text === "";
+        cutOff.hidden = true;
+        if (text === "") {
+          summary.textContent = "";
+          return;
+        }
+
+        // Splits by code point. Plain indexing would cut characters like emoji
+        // in half.
+        const characters = Array.from(text);
+
+        // List each suspicious character once, with how often it's used.
+        const problemCounts = new Map();
+        for (const character of characters) {
+          if (findProblem(character) !== null) {
+            problemCounts.set(character, (problemCounts.get(character) ?? 0) + 1);
+          }
+        }
+        for (const [character, count] of problemCounts) {
+          addElement(findings, "li", `${count.toLocaleString()} \u00d7 ${formatCodePoint(character)} ${findProblem(character)}`);
+        }
+
+        // List words that mix alphabets. A word here is a run of letters.
+        const words = new Set(text.match(/\p{Letter}+/gu));
+        for (const word of words) {
+          const alphabets = findAlphabets(word);
+          if (alphabets.length > 1) {
+            addElement(findings, "li", `\u201c${word}\u201d mixes ${alphabets.join(" and ")} letters`);
+          }
+        }
+
+        const byteCount = new TextEncoder().encode(text).length;
+        const verdict = findings.children.length === 0 ? "Nothing suspicious." : "Found something:";
+        summary.textContent = `${countOf(characters.length, "character")}, ${countOf(byteCount, "byte")} as UTF-8. ${verdict}`;
+
+        // Show the characters one by one.
+        for (const character of characters.slice(0, MAX_ROWS)) {
+          const row = addElement(rows, "tr");
+          addElement(row, "td", character);
+          addElement(row, "td", formatCodePoint(character));
+
+          const problem = findProblem(character);
+          if (problem !== null) {
+            addElement(row, "td", problem, "problem");
+          } else {
+            // Name the alphabet of letters that aren't Latin, since they could
+            // pass for ones that are.
+            const [alphabet = "Latin"] = findAlphabets(character);
+            addElement(row, "td", BLANK_NAMES.get(character) ?? (alphabet === "Latin" ? "" : `${alphabet} letter`));
+          }
+        }
+        if (characters.length > MAX_ROWS) {
+          cutOff.textContent = `Only the first ${MAX_ROWS.toLocaleString()} characters are listed.`;
+          cutOff.hidden = false;
+        }
+      }
+
+      document.getElementById("input").addEventListener("input", (event) => {
+        inspect(event.target.value);
+      });
+    </script>
+  </body>
+</html>
