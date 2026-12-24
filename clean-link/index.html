@@ -46,6 +46,13 @@
 
     <p id="paste-row" hidden><button id="paste" type="button">Paste</button></p>
 
+    <p>
+      <span class="muted">Examples:</span>
+      <button type="button" data-example="https://example.com/article?id=42&amp;utm_source=newsletter&amp;fbclid=abc123">Tracking</button>
+      <button type="button" data-example="https://www.amazon.com/Example-Widget/dp/B0EXAMPLE1/ref=sr_1_3?crid=2XYZ&amp;qid=1700000000">Amazon</button>
+      <button type="button" data-example="https://www.youtube.com/watch?v=AbCdEfGhIjK&amp;t=42s&amp;si=abc123&amp;pp=xyz">YouTube</button>
+    </p>
+
     <p id="error" role="status" hidden>That doesn't look like a link. Paste only the link, with no other text.</p>
 
     <div id="output" hidden>
@@ -941,6 +948,13 @@
       }
 
       inputElement.addEventListener("input", render);
+      for (const button of document.querySelectorAll("[data-example]")) {
+        button.addEventListener("click", () => {
+          inputElement.value = button.dataset.example;
+          render();
+        });
+      }
+
       // Changing the # part of an open page doesn't reload it, so watch for it.
       window.addEventListener("hashchange", loadLinkFromAddress);
       loadLinkFromAddress();

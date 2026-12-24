@@ -65,6 +65,12 @@
 
     <p><button id="add-step" type="button">Add a step</button></p>
 
+    <p>
+      <span class="muted">Examples:</span>
+      <button id="one-step-example" type="button">3:30 on high</button>
+      <button id="two-step-example" type="button">4:00 on high, then 2:00 at 50%</button>
+    </p>
+
     <p class="muted">
       Food heats about in proportion to wattage &times; time. Power level 5
       runs at about half power, so a level below 10 only helps when the box
@@ -227,6 +233,23 @@
       });
       addStepButton.addEventListener("click", () => {
         addStep().focus();
+      });
+
+      // Replaces the steps. Each one is { digits, power }, as typed and chosen.
+      function showExample(exampleSteps) {
+        stepsContainer.replaceChildren();
+        for (const { digits, power } of exampleSteps) {
+          addStep().value = formatDigits(digits);
+          stepsContainer.lastElementChild.querySelector(".power").value = power;
+        }
+        update();
+      }
+
+      document.getElementById("one-step-example").addEventListener("click", () => {
+        showExample([{ digits: "330", power: "10" }]);
+      });
+      document.getElementById("two-step-example").addEventListener("click", () => {
+        showExample([{ digits: "400", power: "10" }, { digits: "200", power: "5" }]);
       });
 
       addStep().focus();

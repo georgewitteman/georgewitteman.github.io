@@ -45,6 +45,8 @@ it sits unmaintained. Every change should be judged against that.
   typed, so names, links, and codes aren't capitalized or corrected.
 - **Every page stands alone.** No page loads, frames, or calls code from
   another page. Each tool's data files are the only exception.
+- **Give every tool a couple of examples.** Use links if the input goes in the
+  address, or buttons that fill in the page if it doesn't.
 - **No tests or test pages.** Check each change by hand instead (below).
   `clean-link/` site rules list made-up examples (a link, then `→` what
   it becomes) in their comments; add or update them with the rule.

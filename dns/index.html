@@ -64,6 +64,12 @@
         <input id="name" aria-label="Domain name or IP address" placeholder="e.g. example.com" inputmode="url" enterkeyhint="search" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
         <button>Look up</button>
       </p>
+      <p>
+        <span class="muted">Examples:</span>
+        <button type="button" data-example="example.com">example.com</button>
+        <button type="button" data-example="_dmarc.example.com">_dmarc.example.com</button>
+        <button type="button" data-example="1.1.1.1">1.1.1.1</button>
+      </p>
       <details id="server-settings">
         <summary>Server</summary>
         <p class="row">
@@ -1354,6 +1360,13 @@
         event.preventDefault();
         submit();
       });
+
+      for (const button of document.querySelectorAll("[data-example]")) {
+        button.addEventListener("click", () => {
+          nameInput.value = button.dataset.example;
+          submit();
+        });
+      }
 
       for (const example of SERVER_EXAMPLES) {
         serverExamples.append(" ");

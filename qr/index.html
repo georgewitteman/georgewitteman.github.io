@@ -28,6 +28,9 @@
         width: min(100%, 20rem);
         image-rendering: pixelated;
       }
+      .muted {
+        opacity: 0.7;
+      }
     </style>
   </head>
   <body>
@@ -40,6 +43,11 @@
       <p><label>Network name <input id="wifi-name" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
       <p><label>Password (empty if it has none) <input id="wifi-password" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
     </details>
+    <p>
+      <span class="muted">Examples:</span>
+      <button id="link-example" type="button">Link</button>
+      <button id="wifi-example" type="button">Wi-Fi login</button>
+    </p>
     <p id="message" role="status"></p>
     <div id="output" hidden>
       <img id="image" alt="QR code">
@@ -381,6 +389,17 @@
       input.addEventListener("input", update);
       wifiName.addEventListener("input", useWifi);
       wifiPassword.addEventListener("input", useWifi);
+
+      document.getElementById("link-example").addEventListener("click", () => {
+        input.value = "https://example.com/";
+        update();
+      });
+      document.getElementById("wifi-example").addEventListener("click", () => {
+        wifiName.value = "Example";
+        wifiPassword.value = "password";
+        wifiName.closest("details").open = true;
+        useWifi();
+      });
     </script>
   </body>
 </html>

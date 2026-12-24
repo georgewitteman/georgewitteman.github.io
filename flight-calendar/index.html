@@ -81,6 +81,11 @@
       trip or multiple cities, add more flights.
     </p>
 
+    <p>
+      <span class="muted">Example:</span>
+      <button id="example" type="button">Round trip</button>
+    </p>
+
     <form id="form">
       <label>Confirmation code (optional) <input id="confirmation" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"></label>
 
@@ -386,7 +391,11 @@
           addFlight("", "", "", "");
           return;
         }
+        fillForm(draft);
+      }
 
+      function fillForm(draft) {
+        flightsContainer.replaceChildren();
         document.getElementById("confirmation").value = draft.confirmation ?? "";
         for (const savedFlight of draft.flights) {
           // Anything that isn't a saved flight, like null, becomes an empty one.
@@ -430,6 +439,26 @@
         errorMessage.hidden = true;
         output.hidden = true;
         addFlight("", "", "", "");
+      });
+
+      document.getElementById("example").addEventListener("click", () => {
+        const fields = form.querySelectorAll("#confirmation, .airline, .number, .code, .time");
+        const isEmpty = [...fields].every((field) => field.value === "");
+        if (!isEmpty && !confirm("Replace what you've entered with an example?")) {
+          return;
+        }
+
+        const departureDate = Temporal.Now.plainDateISO().add({ days: 30 });
+        const returnDate = departureDate.add({ days: 7 });
+        fillForm({
+          confirmation: "ABC123",
+          flights: [
+            { airline: "UA", number: "41", fromAirport: "SFO", fromTime: `${departureDate}T09:00`, toAirport: "JFK", toTime: `${departureDate}T17:30` },
+            { airline: "UA", number: "42", fromAirport: "JFK", fromTime: `${returnDate}T10:00`, toAirport: "SFO", toTime: `${returnDate}T13:30` },
+          ],
+        });
+        errorMessage.hidden = true;
+        formChanged();
       });
 
       function tripEnds() {

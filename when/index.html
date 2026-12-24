@@ -52,6 +52,9 @@
       .problem {
         color: light-dark(firebrick, lightcoral);
       }
+      .muted {
+        opacity: 0.7;
+      }
     </style>
   </head>
   <body>
@@ -68,6 +71,12 @@
       <datalist id="zones"></datalist>
       <button>Get link</button>
     </form>
+    <p>
+      <span class="muted">Examples:</span>
+      <a href="?time=2030-03-17T09:00&amp;zone=America/Chicago">9 AM in Chicago</a>
+      &middot;
+      <a href="?time=2030-03-17T18:30&amp;zone=Asia/Tokyo">6:30 PM in Tokyo</a>
+    </p>
 
     <script>
       const results = document.getElementById("results");
