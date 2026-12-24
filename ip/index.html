@@ -78,7 +78,8 @@
         <li><a href="?ip=192.0.2.0/31">192.0.2.0/31 (range of two)</a></li>
         <li><a href="?ip=0.0.0.0/0">0.0.0.0/0 (every IPv4 address)</a></li>
         <li><a href="?ip=::1">::1 (this device)</a></li>
-        <li><a href="?ip=fe80::1">fe80::1 (local network)</a></li>
+        <li><a href="?ip=fe80::1%25eth0">fe80::1%eth0 (local network, on one connection)</a></li>
+        <li><a href="?ip=2001:2::1">2001:2::1 (network benchmarking)</a></li>
         <li><a href="?ip=fd00::1">fd00::1 (private network)</a></li>
         <li><a href="?ip=ff02::1">ff02::1 (multicast)</a></li>
         <li><a href="?ip=::ffff:192.0.2.1">::ffff:192.0.2.1 (IPv4 written as IPv6)</a></li>
@@ -86,6 +87,7 @@
         <li><a href="?ip=::/0">::/0 (every IPv6 address)</a></li>
         <li><a href="?ip=256.1.1.1">256.1.1.1 (invalid: over 255)</a></li>
         <li><a href="?ip=192.168.010.1">192.168.010.1 (invalid: leading zero)</a></li>
+        <li><a href="?ip=::ffff:192.0.2.010">::ffff:192.0.2.010 (invalid: leading zero inside IPv6)</a></li>
         <li><a href="?ip=192.0.2.0/33">192.0.2.0/33 (invalid: range too long)</a></li>
         <li><a href="?ip=2001::db8::1">2001::db8::1 (invalid: two gaps)</a></li>
       </ul>
@@ -126,6 +128,8 @@
         ["::ffff:0:0/96", "IPv4 address written as IPv6"],
         ["64:ff9b::/96", "IPv4 address reached from IPv6 (NAT64)"],
         ["2001::/32", "Teredo tunnel"],
+        ["2001:2::/48", "Network benchmarking"],
+        ["2001::/23", "Reserved for internet protocols"],
         ["2001:db8::/32", "Documentation examples"],
         ["2002::/16", "6to4 tunnel"],
         ["3fff::/20", "Documentation examples"],
@@ -158,26 +162,64 @@
         return value;
       }
 
-      // Returns the address as a BigInt, or null. The browser's URL parser
-      // does the checking, and writes the address in its shortest form.
+      // Returns the address as a BigInt, or null. Browsers' URL parsers could do
+      // this, but they have bugs with an IPv4 address at the end.
       function parseIpv6(text) {
-        if (!/^[0-9a-f:.]+$/i.test(text)) {
+        // Drop a zone ID, e.g. "fe80::1%eth0". A "%" must have one after it.
+        const zoneParts = text.split("%");
+        if (zoneParts.length > 2 || zoneParts[1] === "") {
           return null;
         }
-        let shortest;
-        try {
-          shortest = new URL(`http://[${text}]`).hostname.slice(1, -1);
-        } catch {
+        let address = zoneParts[0];
+
+        // Turn an embedded IPv4 tail, e.g. "::ffff:1.2.3.4", into two hex groups.
+        if (address.includes(".")) {
+          const lastColon = address.lastIndexOf(":");
+          const ipv4 = parseIpv4(address.slice(lastColon + 1));
+          if (ipv4 === null) {
+            return null;
+          }
+          const high = (ipv4 >> 16n).toString(16);
+          const low = (ipv4 & 0xffffn).toString(16);
+          address = `${address.slice(0, lastColon + 1)}${high}:${low}`;
+        }
+
+        // "::" stands for one or more groups of zeros.
+        const halves = address.split("::");
+        if (halves.length > 2) {
           return null;
         }
 
-        // "::" stands for as many zero groups as it takes to make eight.
-        const [head, tail = ""] = shortest.split("::");
-        const headGroups = head.split(":").filter(Boolean);
-        const tailGroups = tail.split(":").filter(Boolean);
-        const zeros = Array(8 - headGroups.length - tailGroups.length).fill("0");
-        const groups = [...headGroups, ...zeros, ...tailGroups];
-        return BigInt("0x" + groups.map((group) => group.padStart(4, "0")).join(""));
+        let groups = splitGroups(halves[0]);
+        if (halves.length === 2) {
+          const tail = splitGroups(halves[1]);
+          const missing = 8 - groups.length - tail.length;
+          if (missing < 1) {
+            return null;
+          }
+          groups = [...groups, ...Array(missing).fill("0"), ...tail];
+        }
+
+        if (groups.length !== 8) {
+          return null;
+        }
+
+        // Each group must be one to four hex digits.
+        let hex = "";
+        for (const group of groups) {
+          if (!/^[0-9a-fA-F]{1,4}$/.test(group)) {
+            return null;
+          }
+          hex += group.padStart(4, "0");
+        }
+        return BigInt(`0x${hex}`);
+      }
+
+      function splitGroups(text) {
+        if (text === "") {
+          return [];
+        }
+        return text.split(":");
       }
 
       // Returns { version, value, prefixLength }, or null. prefixLength is
@@ -378,10 +420,13 @@
         addLink(element, address, `?ip=${encodeURIComponent(address)}`);
       }
 
-      document.getElementById("find-my-ips").addEventListener("click", () => {
+      document.getElementById("find-my-ips").addEventListener("click", async (event) => {
+        const button = event.target;
+        // A second click could finish first, and then be overwritten.
+        button.disabled = true;
         document.getElementById("my-ips").hidden = false;
-        findMyIp(4, parseIpv4);
-        findMyIp(6, parseIpv6);
+        await Promise.all([findMyIp(4, parseIpv4), findMyIp(6, parseIpv6)]);
+        button.disabled = false;
       });
 
       const text = (new URLSearchParams(location.search).get("ip") ?? "").trim();
@@ -404,6 +449,14 @@
           showAddress(input);
         }
       }
+
+      // Safari can empty the form when Back returns to this page, because it
+      // shows the old page again instead of loading it. Load it properly.
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) {
+          location.reload();
+        }
+      });
     </script>
   </body>
 </html>
