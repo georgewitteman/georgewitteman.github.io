@@ -603,6 +603,12 @@
           number: flightElement.querySelector(".number").value.trim(),
         };
 
+        // The browser only catches an empty number, not one that's all spaces.
+        if (flight.number === "") {
+          showError(`Flight ${number}: enter the flight number.`);
+          return null;
+        }
+
         for (const end of ["departure", "arrival"]) {
           const block = flightElement.querySelector(`[data-end="${end}"]`);
           const code = codeFromField(block.querySelector(".code").value);
