@@ -35,6 +35,8 @@ it sits unmaintained. Every change should be judged against that.
 - **Keep it minimal.** Small diffs, few files, no abstractions or features
   nobody asked for. Use relative links so the site works under any path.
   Keep styling minimal too: browser defaults plus a few lines of CSS.
+- **Dark mode comes from the browser.** Each page has the `color-scheme`
+  meta tag. Only colors the page sets itself need `light-dark()`.
 - **Every page stands alone.** No page loads, frames, or calls code from
   another page. Each tool's data files are the only exception.
 - **No tests or test pages.** Check each change by hand instead (below).
