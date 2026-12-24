@@ -139,7 +139,7 @@
           const isRepeated = earlierTime.toPlainDateTime().equals(laterTime.toPlainDateTime());
           const note = isRepeated
             ? `The time in this link happens twice in ${originalTime.timeZoneId}, because clocks move back. This is the first one.`
-            : `The time in this link doesn't exist in ${originalTime.timeZoneId}, because clocks move forward past it. This is that much later.`;
+            : `The time in this link doesn't exist in ${originalTime.timeZoneId}, because clocks move forward past it. The time shown is later by the amount they move.`;
           addElement(results, "p", note);
         }
         addElement(results, "p", "To share this time, send someone this page's address.");
