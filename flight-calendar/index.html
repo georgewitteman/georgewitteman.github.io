@@ -82,7 +82,7 @@
     </p>
 
     <form id="form">
-      <label>Confirmation code (optional) <input id="confirmation" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+      <label>Confirmation code (optional) <input id="confirmation" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"></label>
 
       <div id="flights"></div>
 
@@ -123,21 +123,21 @@
     <template id="flight-template">
       <fieldset class="flight">
         <legend class="flight-title"></legend>
-        <label>Airline <input class="airline" autocapitalize="characters" list="airlines" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
+        <label>Airline <input class="airline" autocapitalize="characters" list="airlines" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search by name or code"></label>
         <label>Flight number <input class="number" required inputmode="numeric" autocomplete="off" placeholder="41"></label>
 
         <div class="airport" data-end="departure">
-          <label>From (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
+          <label>From (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search by name or code"></label>
           <p class="airport-note muted" role="status" hidden></p>
           <label>Departs (local time) <input class="time" type="datetime-local" max="9999-12-31T23:59" required></label>
-          <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>
+          <label>Time zone <input class="zone" required autocapitalize="words" list="zones" autocomplete="off" autocorrect="off" spellcheck="false"></label>
         </div>
 
         <div class="airport" data-end="arrival">
-          <label>To (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" spellcheck="false" placeholder="Search by name or code"></label>
+          <label>To (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search by name or code"></label>
           <p class="airport-note muted" role="status" hidden></p>
           <label>Arrives (local time) <input class="time" type="datetime-local" max="9999-12-31T23:59" required></label>
-          <label>Time zone <input class="zone" required list="zones" autocomplete="off" spellcheck="false"></label>
+          <label>Time zone <input class="zone" required autocapitalize="words" list="zones" autocomplete="off" autocorrect="off" spellcheck="false"></label>
         </div>
 
         <button class="remove" type="button">Remove flight</button>

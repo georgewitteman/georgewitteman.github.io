@@ -22,8 +22,8 @@ it sits unmaintained. Every change should be judged against that.
   never update won't have it. The only exception is `Intl.DurationFormat`
   in `dns/`, which is checked for first; where it's missing, the readable
   durations are left out. Cosmetic hints that other browsers ignore are also
-  fine: `autocapitalize` and `::-webkit-date-and-time-value` in
-  `flight-calendar/`. Don't use features that are experimental,
+  fine, like `autocapitalize`, `autocorrect`, and
+  `::-webkit-date-and-time-value`. Don't use features that are experimental,
   non-standard, or deprecated (or likely to be). Never use `var`; use
   `const`/`let`.
 - **Use as few external services as possible.** Each one is something that
@@ -40,6 +40,9 @@ it sits unmaintained. Every change should be judged against that.
 - **Keep accessibility simple.** Native elements, a label on every control,
   readable contrast, and `role="status"` on short messages that appear or
   change. Nothing more elaborate.
+- **Give every text input the right phone keyboard.** Set `inputmode` (or
+  `type`), `autocapitalize`, `autocorrect`, and `spellcheck` to suit what's
+  typed, so names, links, and codes aren't capitalized or corrected.
 - **Every page stands alone.** No page loads, frames, or calls code from
   another page. Each tool's data files are the only exception.
 - **No tests or test pages.** Check each change by hand instead (below).

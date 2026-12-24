@@ -61,12 +61,12 @@
          isn't a URL, so the page can say what's wrong instead. -->
     <form id="form" novalidate>
       <p class="row">
-        <input id="name" aria-label="Domain name or IP address" placeholder="e.g. example.com" autocomplete="off" spellcheck="false">
+        <input id="name" aria-label="Domain name or IP address" placeholder="e.g. example.com" inputmode="url" enterkeyhint="search" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
         <button>Look up</button>
       </p>
       <p class="row">
         <label for="server">Server</label>
-        <input id="server" type="url" autocomplete="off" spellcheck="false">
+        <input id="server" type="url" enterkeyhint="search" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
       </p>
       <p id="server-examples"><span class="muted">Examples:</span></p>
     </form>
