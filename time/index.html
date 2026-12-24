@@ -12,6 +12,7 @@
         max-width: 40rem;
         margin: 2rem auto;
         padding: 0 1rem;
+        overflow-wrap: anywhere;
       }
       /* Form controls default to a smaller font. Match the page instead,
          which also stops iOS Safari zooming in on focus (it zooms below 16px). */
@@ -72,6 +73,9 @@
         <li><a href="?t=2030-03-10T02:30%5BAmerica/New_York%5D">A time skipped by a clock change</a></li>
         <li><a href="?t=1900000000&amp;zone=Asia/Tokyo">Also in Tokyo</a></li>
         <li><a href="?t=8640000000000000000000">The latest time possible</a></li>
+        <li><a href="?t=-271821-04-20T00:00Z">The earliest time possible</a></li>
+        <li><a href="?t=-000043-03-15T12:00Z">44 BC</a></li>
+        <li><a href="?t=-271821-04-20T00:00%2B00:01">Invalid: just before the earliest time</a></li>
         <li><a href="?t=2030-02-30">Invalid: February 30</a></li>
         <li><a href="?t=2030-03-17T12:46%5BMars/Base%5D">Invalid: unknown time zone</a></li>
         <li><a href="?t=2030-03-17T12:46-05:00%5BAsia/Tokyo%5D">Invalid: offset doesn't match the zone</a></li>
@@ -132,11 +136,10 @@
           return { instant: zonedTime.toInstant(), readAs: `ISO date in ${zonedTime.timeZoneId}` };
         }
 
-        // UTC offset, like 2030-03-17T12:46-05:00, or Z for UTC.
-        try {
+        // UTC offset, like 2030-03-17T12:46-05:00, or Z for UTC. The kind below
+        // would ignore the offset, so this can't fall through to it.
+        if (/[T ].*[Z+-]/i.test(text)) {
           return { instant: Temporal.Instant.from(text), readAs: "ISO date with a UTC offset" };
-        } catch {
-          // Not this kind. Try the next.
         }
 
         // No zone, like 2030-03-17T12:46 or 2030-03-17.
@@ -148,7 +151,12 @@
       function describeDistance(now, time) {
         // Fractions of a second are left out below. Rounding them off here with
         // smallestUnit fails for the earliest and latest possible times.
-        const duration = now.until(time, { largestUnit: "years" });
+        let duration = now.until(time, { largestUnit: "years" });
+        // In the hour that repeats when clocks go back, that can be an hour off.
+        // Counting only in hours is always right.
+        if (!now.add(duration).equals(time)) {
+          duration = now.until(time);
+        }
         const units = ["years", "months", "days", "hours", "minutes", "seconds"];
 
         const parts = [];
@@ -187,7 +195,15 @@
       }
 
       function formatInZone(instant, zone) {
-        return instant.toZonedDateTimeISO(zone).toLocaleString(undefined, { dateStyle: "full", timeStyle: "long" });
+        const time = instant.toZonedDateTimeISO(zone);
+        if (time.year > 0) {
+          return time.toLocaleString(undefined, { dateStyle: "full", timeStyle: "long" });
+        }
+        // Years BC need "BC" after them, which dateStyle can't add.
+        return time.toLocaleString(undefined, {
+          era: "short", weekday: "long", year: "numeric", month: "long", day: "numeric",
+          hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short",
+        });
       }
 
       function showTime({ instant, readAs }, extraZone) {
@@ -241,6 +257,14 @@
           showTime(parsedTime, extraZone);
         }
       }
+
+      // Safari can empty the form when Back returns to this page, because it
+      // shows the old page again instead of loading it. Load it properly.
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) {
+          location.reload();
+        }
+      });
     </script>
   </body>
 </html>
