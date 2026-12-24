@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Cron explainer</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        max-width: 40rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      /* Form controls default to a smaller font. Match the page instead,
+         which also stops iOS Safari zooming in on focus (it zooms below 16px). */
+      input,
+      button {
+        font: inherit;
+      }
+      input {
+        box-sizing: border-box;
+        display: block;
+        width: 100%;
+        padding: 0.25rem 0.5rem;
+      }
+      dt,
+      .muted {
+        opacity: 0.7;
+      }
+      dd {
+        margin: 0 0 0.75rem;
+        overflow-wrap: anywhere;
+      }
+      .problem {
+        color: light-dark(firebrick, lightcoral);
+      }
+    </style>
+  </head>
+  <body>
+    <p><a href="../">&larr; Home</a></p>
+    <h1>Cron explainer</h1>
+
+    <!-- With no script involved, submitting loads this page again with the
+         fields in its address, so links, Back, and reloading all work. -->
+    <form>
+      <p><label>Schedule <input id="cron" name="cron" required placeholder="e.g. 30 9 * * 1-5" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
+      <p><label>Time zone it runs in <input id="zone" name="zone" required list="zones" placeholder="e.g. UTC" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
+      <datalist id="zones"></datalist>
+      <button>Explain</button>
+    </form>
+    <p>
+      <span class="muted">Examples:</span>
+      <a href="?cron=30+9+*+*+1-5">30 9 * * 1-5</a>
+      &middot;
+      <a href="?cron=*/15+*+*+*+*">*/15 * * * *</a>
+    </p>
+
+    <div id="results"></div>
+
+    <script>
+      const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+      // The five fields, in the order they're written. Fields with names also
+      // accept the first three letters, like MON, in place of a number.
+      const FIELDS = [
+        { key: "minutes", label: "Minute", min: 0, max: 59 },
+        { key: "hours", label: "Hour (0 to 23)", min: 0, max: 23 },
+        { key: "days", label: "Day of the month", min: 1, max: 31 },
+        { key: "months", label: "Month", min: 1, max: 12, names: MONTHS },
+        // Sunday can be written as 0 or 7.
+        { key: "weekdays", label: "Weekday", min: 0, max: 7, names: WEEKDAYS },
+      ];
+
+      const RUN_COUNT = 5;
+
+      // Long enough for a schedule that only runs on February 29.
+      const MAX_YEARS_AHEAD = 10;
+
+      // Returns the number for a single value like "5" or "MON", or null.
+      function parseValue(text, field) {
+        if (/^\d+$/.test(text)) {
+          const value = Number(text);
+          return value >= field.min && value <= field.max ? value : null;
+        }
+
+        const index = (field.names ?? []).findIndex((name) => name.slice(0, 3).toLowerCase() === text.toLowerCase());
+        return index === -1 ? null : index + field.min;
+      }
+
+      // Returns the set of numbers a field matches, or null if it isn't valid.
+      function parseField(text, field) {
+        const values = new Set();
+        for (const part of text.split(",")) {
+          // A star, a value, or a range like 1-5. A star or range can end with
+          // a step, so 0-30/10 means 0, 10, 20, 30.
+          const match = part.match(/^(?:(\*)|(\w+)(?:-(\w+))?)(?:\/(\d+))?$/);
+          if (match === null) {
+            return null;
+          }
+          const [, star, firstText, lastText, stepText] = match;
+
+          // Systems disagree on a step after a single value, like 5/10.
+          if (stepText !== undefined && star === undefined && lastText === undefined) {
+            return null;
+          }
+
+          const first = star ? field.min : parseValue(firstText, field);
+          const last = star ? field.max : parseValue(lastText ?? firstText, field);
+          const step = Number(stepText ?? 1);
+          if (first === null || last === null || first > last || step === 0) {
+            return null;
+          }
+
+          for (let value = first; value <= last; value += step) {
+            // Turns Sunday written as 7 into 0.
+            values.add(field.names === WEEKDAYS ? value % 7 : value);
+          }
+        }
+        return values;
+      }
+
+      // Returns each field's set of numbers by key, plus isEitherDay, or null
+      // if the schedule isn't valid.
+      function parseSchedule(text) {
+        const fieldTexts = text.split(/\s+/);
+        if (fieldTexts.length !== FIELDS.length) {
+          return null;
+        }
+
+        const schedule = {};
+        for (const [i, field] of FIELDS.entries()) {
+          const values = parseField(fieldTexts[i], field);
+          if (values === null) {
+            return null;
+          }
+          schedule[field.key] = values;
+        }
+
+        // A quirk of cron, from the crontab(5) manual: when neither day field
+        // starts with a star, a day only has to match one of them.
+        const [, , daysText, , weekdaysText] = fieldTexts;
+        schedule.isEitherDay = !daysText.startsWith("*") && !weekdaysText.startsWith("*");
+        return schedule;
+      }
+
+      function matchesDate(schedule, time) {
+        if (!schedule.months.has(time.month)) {
+          return false;
+        }
+
+        const matchesDay = schedule.days.has(time.day);
+        // Temporal counts Monday to Sunday as 1 to 7. Cron's Sunday is 0.
+        const matchesWeekday = schedule.weekdays.has(time.dayOfWeek % 7);
+        return schedule.isEitherDay ? matchesDay || matchesWeekday : matchesDay && matchesWeekday;
+      }
+
+      // Steps through the days and minutes after a time to find the next runs.
+      // Stepping through real time handles clock changes: a skipped time never
+      // comes up, and a repeated one comes up twice.
+      function findNextRuns(schedule, startTime) {
+        const runs = [];
+        const endTime = startTime.add({ years: MAX_YEARS_AHEAD });
+        let time = startTime.round({ smallestUnit: "minute", roundingMode: "floor" }).add({ minutes: 1 });
+
+        while (runs.length < RUN_COUNT && Temporal.ZonedDateTime.compare(time, endTime) < 0) {
+          if (!matchesDate(schedule, time)) {
+            time = time.add({ days: 1 }).startOfDay();
+            continue;
+          }
+          if (schedule.hours.has(time.hour) && schedule.minutes.has(time.minute)) {
+            runs.push(time);
+          }
+          time = time.add({ minutes: 1 });
+        }
+        return runs;
+      }
+
+      const results = document.getElementById("results");
+
+      function addElement(parent, tag, text, className = "") {
+        const child = document.createElement(tag);
+        child.textContent = text;
+        child.className = className;
+        parent.append(child);
+        return child;
+      }
+
+      // Lists what a field matches, like "Monday, Friday".
+      function describeField(values, field) {
+        // Sunday's two numbers count as one value.
+        const possibleCount = field.names?.length ?? field.max - field.min + 1;
+        if (values.size === possibleCount) {
+          return "any";
+        }
+
+        const sortedValues = [...values].sort((first, second) => first - second);
+        return sortedValues.map((value) => field.names?.[value - field.min] ?? value).join(", ");
+      }
+
+      function formatRun(time) {
+        return time.toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" });
+      }
+
+      function showSchedule(schedule, startTime) {
+        addElement(results, "h2", "Runs when these all match");
+        const list = addElement(results, "dl", "");
+        for (const field of FIELDS) {
+          addElement(list, "dt", field.label);
+          addElement(list, "dd", describeField(schedule[field.key], field));
+        }
+        if (schedule.isEitherDay) {
+          addElement(results, "p", "Except that the day only has to match the day of the month or the weekday, not both. That's how cron works when both are set.");
+        }
+
+        addElement(results, "h2", "Next runs");
+        const runs = findNextRuns(schedule, startTime);
+        if (runs.length === 0) {
+          addElement(results, "p", `None in the next ${MAX_YEARS_AHEAD} years.`);
+          return;
+        }
+
+        const localZone = Temporal.Now.timeZoneId();
+        const runList = addElement(results, "ol", "");
+        for (const run of runs) {
+          const item = addElement(runList, "li", formatRun(run));
+          if (run.timeZoneId !== localZone) {
+            addElement(item, "div", `${formatRun(run.withTimeZone(localZone))} your time`, "muted");
+          }
+        }
+        addElement(results, "p", "Some systems treat times that a clock change skips or repeats differently.", "muted");
+      }
+
+      // Suggest every time zone the browser knows, and UTC, which not every
+      // browser includes.
+      for (const zone of new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])) {
+        const option = document.createElement("option");
+        option.value = zone;
+        document.getElementById("zones").append(option);
+      }
+
+      // Fill in the form from the address, or with the visitor's own zone.
+      const parameters = new URLSearchParams(location.search);
+      const cronText = (parameters.get("cron") ?? "").trim();
+      const zone = (parameters.get("zone") ?? Temporal.Now.timeZoneId()).trim();
+      document.getElementById("cron").value = cronText;
+      document.getElementById("zone").value = zone;
+
+      if (cronText !== "") {
+        // The schedule in the title tells history entries apart.
+        document.title = `${cronText} \u2013 Cron explainer`;
+
+        const schedule = parseSchedule(cronText);
+        let startTime = null;
+        try {
+          startTime = Temporal.Now.zonedDateTimeISO(zone);
+        } catch {
+          // Left as null, which is reported below.
+        }
+
+        if (schedule === null) {
+          addElement(results, "p", "That isn't a standard schedule. It needs five fields: minute, hour, day of the month, month, and weekday.", "problem");
+        } else if (startTime === null) {
+          addElement(results, "p", "That isn't a known time zone. Use a name like America/Chicago.", "problem");
+        } else {
+          showSchedule(schedule, startTime);
+        }
+      }
+    </script>
+  </body>
+</html>
