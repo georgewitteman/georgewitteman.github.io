@@ -81,6 +81,9 @@
         ["\u2014", "em dash, not -"],
         ["\u2212", "minus sign, not -"],
         ["\u2026", "ellipsis, one character instead of three dots"],
+        ["\u2044", "fraction slash, not /"],
+        ["\u2215", "division slash, not /"],
+        ["\u2800", "blank braille pattern, looks like a space"],
         ["\ufffd", "stands in for a character that was lost"],
       ]);
 
@@ -103,6 +106,7 @@
         ["Latin", /\p{Script=Latin}/u],
         ["Cyrillic", /\p{Script=Cyrillic}/u],
         ["Greek", /\p{Script=Greek}/u],
+        ["Armenian", /\p{Script=Armenian}/u],
       ];
 
       // Returns what's suspicious about a character, or null.
@@ -180,7 +184,15 @@
         }
 
         const byteCount = new TextEncoder().encode(text).length;
-        const verdict = findings.children.length === 0 ? "Nothing suspicious." : "Found something:";
+        // A word entirely in another alphabet can pass for a Latin one, but is
+        // also just how other languages are written, so only mention it.
+        const otherAlphabets = findAlphabets(text).filter((name) => name !== "Latin");
+        let verdict = "Nothing suspicious.";
+        if (findings.children.length > 0) {
+          verdict = "Found something:";
+        } else if (otherAlphabets.length > 0) {
+          verdict = `Nothing suspicious, but it has ${otherAlphabets.join(" and ")} letters.`;
+        }
         summary.textContent = `${countOf(characters.length, "character")}, ${countOf(byteCount, "byte")} as UTF-8. ${verdict}`;
 
         // Show the characters one by one.
