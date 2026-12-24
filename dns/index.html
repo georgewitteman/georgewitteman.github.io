@@ -1214,6 +1214,13 @@
         for (const index of failed) {
           renderSection(types[index], outcomes[index], queryName);
         }
+
+        // DMARC, a domain's policy for fake email, has its own name.
+        if (!query.ip && !queryName.startsWith("_")) {
+          const dmarcName = "_dmarc." + queryName;
+          const related = addElement(results, "p", "Email policy (DMARC): ");
+          addLink(related, dmarcName, lookupUrl(dmarcName));
+        }
       }
 
       // Each lookup gets a number, so a slow earlier lookup can't overwrite a newer one.
