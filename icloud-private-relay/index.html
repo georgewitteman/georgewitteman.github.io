@@ -46,13 +46,15 @@
     <p>Your IP: <code id="ip-v6">looking up...</code></p>
     <p>Hostname: <code id="host-v6">looking up...</code></p>
 
-    <h2>Check another IP</h2>
-    <form id="manual-form">
-      <input id="manual-ip" aria-label="IP address" placeholder="e.g. 172.224.224.1" inputmode="url" enterkeyhint="go" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
-      <button>Check</button>
-    </form>
-    <p class="result" id="result-manual" role="status"></p>
-    <p id="location-manual"></p>
+    <section id="manual">
+      <h2>Check another IP</h2>
+      <form id="manual-form">
+        <input id="manual-ip" aria-label="IP address" placeholder="e.g. 172.224.224.1" inputmode="url" enterkeyhint="go" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
+        <button>Check</button>
+      </form>
+      <p class="result" id="result-manual" role="status"></p>
+      <p id="location-manual"></p>
+    </section>
 
     <p><small id="meta"></small></p>
 
@@ -528,6 +530,15 @@
           checkIp("manual", text);
         }
       });
+
+      // An IP in the page address (?ip=) is checked right away, and shown
+      // above the visitor's own.
+      const linkedIp = (new URLSearchParams(location.search).get("ip") ?? "").trim();
+      if (linkedIp !== "") {
+        document.querySelector("h1").after(document.getElementById("manual"));
+        document.getElementById("manual-ip").value = linkedIp;
+        checkIp("manual", linkedIp);
+      }
 
       checkMyIp(
         "v4",
