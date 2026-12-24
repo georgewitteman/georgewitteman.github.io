@@ -350,6 +350,10 @@
         return link;
       }
 
+      function ipDetailsUrl(ip) {
+        return "../ip/?ip=" + encodeURIComponent(ip);
+      }
+
       function whoisUrl(ip) {
         return "https://bgp.he.net/ip/" + encodeURIComponent(ip);
       }
@@ -1022,6 +1026,8 @@
         const isRawData = record.data.startsWith("\\# ");
         if (!isRawData && (recordType.name === "A" || recordType.name === "AAAA")) {
           row.append(" ");
+          addLink(row, "Details", ipDetailsUrl(record.data));
+          row.append(" ");
           addLink(row, "WHOIS", whoisUrl(record.data));
         }
         const target = isRawData ? null : targetName(recordType, record.data);
@@ -1253,6 +1259,8 @@
           heading.append("Reverse lookup for ");
           addElement(heading, "code", query.ip);
           heading.append(" (");
+          addLink(heading, "Details", ipDetailsUrl(query.ip));
+          heading.append(", ");
           addLink(heading, "WHOIS", whoisUrl(query.ip));
           heading.append("), as ");
           addElement(heading, "code", query.name);
