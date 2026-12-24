@@ -37,13 +37,13 @@
     <h2>IPv4</h2>
     <p class="result" id="result-v4" role="status">Checking...</p>
     <p id="location-v4"></p>
-    <p>Your IP: <code id="ip-v4">looking up...</code></p>
+    <p>Your IP: <code id="ip-v4">looking up...</code> <a id="details-v4" hidden>Details</a></p>
     <p>Hostname: <code id="host-v4">looking up...</code></p>
 
     <h2>IPv6</h2>
     <p class="result" id="result-v6" role="status">Checking...</p>
     <p id="location-v6"></p>
-    <p>Your IP: <code id="ip-v6">looking up...</code></p>
+    <p>Your IP: <code id="ip-v6">looking up...</code> <a id="details-v6" hidden>Details</a></p>
     <p>Hostname: <code id="host-v6">looking up...</code></p>
 
     <section id="manual">
@@ -54,6 +54,7 @@
       </form>
       <p class="result" id="result-manual" role="status"></p>
       <p id="location-manual"></p>
+      <p><a id="details-manual" hidden>Details</a></p>
     </section>
 
     <p><small id="meta"></small></p>
@@ -382,7 +383,7 @@
       }
 
       // Each section ("v4", "v6", "manual") has elements named
-      // result-<section> and location-<section>.
+      // result-<section>, location-<section>, and details-<section>.
       function showResult(section, status, message, location = "") {
         const result = document.getElementById(`result-${section}`);
         result.className = `result ${status}`;
@@ -400,11 +401,15 @@
         const checkNumber = latestCheck[section];
         showResult(section, "", "Checking...");
 
+        const detailsLink = document.getElementById(`details-${section}`);
         let ip = parseIp(text);
+        detailsLink.hidden = ip === null;
         if (ip === null) {
           showResult(section, "err", "That is not a valid IP address.");
           return;
         }
+
+        detailsLink.href = `../ip/?ip=${encodeURIComponent(text)}`;
 
         // An IPv4-mapped IPv6 address, e.g. "::ffff:192.0.2.1", is the IPv4
         // address in its last 32 bits, after 80 zero bits and 16 one bits.
