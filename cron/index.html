@@ -66,7 +66,7 @@
         <li><a href="?cron=0+0+1+*/3+*">0 0 1 */3 * (every three months)</a></li>
         <li><a href="?cron=0+0+13+*+5">0 0 13 * 5 (the 13th or a Friday)</a></li>
         <li><a href="?cron=0+0+29+2+*">0 0 29 2 * (only on February 29)</a></li>
-        <li><a href="?cron=30+2+10+3+*&amp;zone=America/New_York">30 2 10 3 * (skipped by a clock change)</a></li>
+        <li><a href="?cron=30+2+*+3+0&amp;zone=America/New_York">30 2 * 3 0 (one skipped by a clock change)</a></li>
         <li><a href="?cron=0+0+31+2+*">0 0 31 2 * (never)</a></li>
         <li><a href="?cron=60+*+*+*+*">60 * * * * (invalid: minute 60)</a></li>
         <li><a href="?cron=0+30+9+*+*+1">0 30 9 * * 1 (invalid: six fields)</a></li>
@@ -184,7 +184,9 @@
 
         while (runs.length < RUN_COUNT && Temporal.ZonedDateTime.compare(time, endTime) < 0) {
           if (!matchesDate(schedule, time)) {
-            time = time.add({ days: 1 }).startOfDay();
+            // From the start of the day, because a clock change near midnight
+            // could otherwise make adding a day skip one.
+            time = time.startOfDay().add({ days: 1 }).startOfDay();
             continue;
           }
           if (schedule.hours.has(time.hour) && schedule.minutes.has(time.minute)) {
@@ -247,6 +249,9 @@
             addElement(item, "div", `${formatRun(run.withTimeZone(localZone))} your time`, "muted");
           }
         }
+        if (runs.length < RUN_COUNT) {
+          addElement(results, "p", `No more in the next ${MAX_YEARS_AHEAD} years.`);
+        }
         addElement(results, "p", "Some systems treat times that a clock change skips or repeats differently.", "muted");
       }
 
@@ -278,13 +283,21 @@
         }
 
         if (schedule === null) {
-          addElement(results, "p", "That isn't a standard schedule. It needs five fields: minute, hour, day of the month, month, and weekday.", "problem");
+          addElement(results, "p", "That isn't a standard schedule. It needs five fields: minute (0 to 59), hour (0 to 23), day of the month (1 to 31), month (1 to 12), and weekday (0 to 7).", "problem");
         } else if (startTime === null) {
           addElement(results, "p", "That isn't a known time zone. Use a name like America/Chicago.", "problem");
         } else {
           showSchedule(schedule, startTime);
         }
       }
+
+      // Safari can empty the form when Back returns to this page, because it
+      // shows the old page again instead of loading it. Load it properly.
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) {
+          location.reload();
+        }
+      });
     </script>
   </body>
 </html>
