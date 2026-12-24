@@ -409,7 +409,10 @@
           return;
         }
 
-        detailsLink.href = `../ip/?ip=${encodeURIComponent(text)}`;
+        // The part after a "%" can be any text, so showing it would let a link
+        // to this page put its own words here.
+        const address = text.split("%")[0];
+        detailsLink.href = `../ip/?ip=${encodeURIComponent(address)}`;
 
         // An IPv4-mapped IPv6 address, e.g. "::ffff:192.0.2.1", is the IPv4
         // address in its last 32 bits, after 80 zero bits and 16 one bits.
@@ -432,14 +435,14 @@
         }
 
         if (match === null) {
-          showResult(section, "no", `No. ${text} is not in the iCloud Private Relay list.`);
+          showResult(section, "no", `No. ${address} is not in the iCloud Private Relay list.`);
           return;
         }
 
         showResult(
           section,
           "yes",
-          `Yes. ${text} is an iCloud Private Relay address (${match.cidr}).`,
+          `Yes. ${address} is an iCloud Private Relay address (${match.cidr}).`,
           `Relay location: ${formatLocation(match)}`
         );
       }
