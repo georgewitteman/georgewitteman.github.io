@@ -66,7 +66,7 @@
     <!-- With no script involved, submitting loads this page again with the
          fields in its address, which makes that address the link to share. -->
     <form>
-      <p><label>Time <input id="time" name="time" type="datetime-local" required max="9999-12-31T23:59"></label></p>
+      <p><label>Time <input id="time" name="time" type="datetime-local" required autocomplete="off" max="9999-12-31T23:59"></label></p>
       <p><label>Time zone <input id="zone" name="zone" required list="zones" placeholder="e.g. America/Chicago" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false"></label></p>
       <datalist id="zones"></datalist>
       <button>Get link</button>
@@ -87,6 +87,7 @@
         <li><a href="?time=2030-11-03T01:30&amp;zone=America/New_York">A time repeated by a clock change</a></li>
         <li><a href="?time=2030-03-17T09:00&amp;zone=Mars/Base">Invalid: unknown time zone</a></li>
         <li><a href="?time=2030-02-30T09:00&amp;zone=UTC">Invalid: February 30</a></li>
+        <li><a href="?time=2030-03-17T09:00">Invalid: no time zone</a></li>
       </ul>
     </details>
 
@@ -121,8 +122,10 @@
         const localZone = Temporal.Now.timeZoneId();
         const list = addElement(results, "dl", "");
         addTime(list, `Your time (${localZone})`, originalTime.withTimeZone(localZone));
-        if (zone !== localZone) {
-          addTime(list, `Original time (${zone})`, originalTime);
+        // equals() knows when two names are the same zone, like Asia/Kolkata and
+        // Asia/Calcutta.
+        if (!originalTime.equals(originalTime.withTimeZone(localZone))) {
+          addTime(list, `Original time (${originalTime.timeZoneId})`, originalTime);
         }
         addElement(results, "p", "To share this time, send someone this page's address.");
       }
@@ -137,7 +140,10 @@
       // Fill in the form from the address, or with the visitor's own zone.
       const parameters = new URLSearchParams(location.search);
       const timeText = (parameters.get("time") ?? "").trim();
-      const zone = (parameters.get("zone") ?? Temporal.Now.timeZoneId()).trim();
+      // A time without a zone would mean something different to each visitor, so
+      // it's left empty, which is reported as invalid.
+      const defaultZone = timeText === "" ? Temporal.Now.timeZoneId() : "";
+      const zone = (parameters.get("zone") ?? defaultZone).trim();
       document.getElementById("time").value = timeText;
       document.getElementById("zone").value = zone;
 
@@ -146,6 +152,14 @@
         // time, so what's shown always matches the form.
         showTime(document.getElementById("time").value, zone);
       }
+
+      // Safari can empty the form when Back returns to this page, because it
+      // shows the old page again instead of loading it. Load it properly.
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) {
+          location.reload();
+        }
+      });
     </script>
   </body>
 </html>
