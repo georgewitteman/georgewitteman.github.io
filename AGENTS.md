@@ -118,9 +118,9 @@ Keep it short and easy to scan:
   links the iOS icon, since that's the page that gets bookmarked.
 - External services, each of which must fail gracefully: `icanhazip.com`
   and `cloudflare-dns.com` (iCloud page), the DNS page's example DoH
-  servers (default `cloudflare-dns.com`; it also links to `bgp.he.net`),
-  and `mask-api.icloud.com` (ranges workflow). The flight page's status
-  link only points to a Google search and is never fetched.
+  servers (default `cloudflare-dns.com`), and `mask-api.icloud.com` (ranges
+  workflow). The DNS and IP pages' WHOIS links (`bgp.he.net`) and the flight
+  page's status link (a Google search) are only links, never fetched.
 - `flight-calendar/airports.json`: a one-time snapshot of `mwgg/Airports`
   (MIT, notice in `NOTICE.txt`), never refreshed. `airlines.json` is a short
   handwritten list of major airlines. Both are only suggestions: the page
@@ -147,6 +147,8 @@ Keep it short and easy to scan:
   being cleaned rather than break. The link to clean can be passed as
   `#<link>`, never `?`, so it doesn't reach the server. The page never
   writes links into the address, so they stay out of browser history.
+- `ip/`: the form is a plain GET, so the browser handles the address and
+  history. The special ranges are only ones that won't change.
 - `dns/`: queries are standard DNS-over-HTTPS (RFC 8484 binary messages),
   not Google's or Cloudflare's JSON APIs, so any DoH server works. It uses
   one server at a time, chosen in the page or with `?server=`.
