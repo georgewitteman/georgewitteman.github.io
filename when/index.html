@@ -94,6 +94,11 @@
     <script>
       const results = document.getElementById("results");
 
+      // Browsers that can't tell the visitor's time zone call it "Etc/Unknown",
+      // which can't be used to work out a time.
+      const detectedZone = Temporal.Now.timeZoneId();
+      const localZone = detectedZone === "Etc/Unknown" ? "UTC" : detectedZone;
+
       function addElement(parent, tag, text, className = "") {
         const child = document.createElement(tag);
         child.textContent = text;
@@ -126,7 +131,6 @@
           return;
         }
 
-        const localZone = Temporal.Now.timeZoneId();
         const list = addElement(results, "dl", "");
         addTime(list, `Your time (${localZone})`, originalTime.withTimeZone(localZone));
         // equals() knows when two names are the same zone, like Asia/Kolkata and
@@ -157,7 +161,7 @@
       const timeText = (parameters.get("time") ?? "").trim();
       // A time without a zone would mean something different to each visitor, so
       // it's left empty, which is reported as invalid.
-      const defaultZone = timeText === "" ? Temporal.Now.timeZoneId() : "";
+      const defaultZone = timeText === "" ? localZone : "";
       const zone = (parameters.get("zone") ?? defaultZone).trim();
       document.getElementById("time").value = timeText;
       document.getElementById("zone").value = zone;
