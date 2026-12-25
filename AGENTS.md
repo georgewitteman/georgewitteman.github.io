@@ -60,8 +60,8 @@ it sits unmaintained. Every change should be judged against that.
   `type`), `autocapitalize`, `autocorrect`, and `spellcheck` to suit what's
   typed, so names, links, and codes aren't capitalized or corrected.
 - **Every page stands alone.** No page loads, frames, or calls code from
-  another page. The only exceptions are each tool's data files and
-  `network/sw.js`, since a service worker can't be inline.
+  another page. The only exceptions are each tool's data files and the two
+  `sw.js` files, since a service worker can't be inline.
 - **Give every tool examples.** Show a couple, and put the rest in a closed
   "More examples" section, covering edge cases and invalid input. Use links if
   the input goes in the address, or buttons that fill in the page if it doesn't.
@@ -144,6 +144,9 @@ Keep it short and easy to scan:
 - Each tool lives in its own folder as `<tool>/index.html`, with its data
   files beside it, so URLs are `/<tool>/` on any host. Link new tools from
   `index.html`.
+- `sw.js`: opens the home page offline. With a connection, the page should load
+  as if it weren't there, so it only steps in when loading fails. It's sent
+  every tool's requests too, and must leave them alone.
 - `favicon.ico` and `apple-touch-icon.png`: browsers find `favicon.ico` at
   the site root by themselves, so pages don't link to it. Only the home page
   links the iOS icon, since that's the page that gets bookmarked.

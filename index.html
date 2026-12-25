@@ -14,10 +14,19 @@
         margin: 2rem auto;
         padding: 0 1rem;
       }
+      .warning {
+        color: light-dark(#a35200, orange);
+      }
     </style>
   </head>
   <body>
     <h1>Tools</h1>
+    <div role="status">
+      <p id="offline" class="warning" hidden>
+        You're offline. Only the network connection test opens without a
+        connection, if you've opened it before.
+      </p>
+    </div>
     <ul>
       <li><a href="icloud-private-relay/">Check if my IP is iCloud Private Relay</a></li>
       <li><a href="clean-link/">Clean tracking and clutter out of a link</a></li>
@@ -33,5 +42,27 @@
       <li><a href="flight-calendar/">Make a calendar file (.ics) for a flight</a></li>
       <li><a href="microwave/">Convert a microwave meal's time for my microwave</a></li>
     </ul>
+
+    <script>
+      const offlineWarning = document.getElementById("offline");
+
+      function showIfOffline() {
+        offlineWarning.hidden = navigator.onLine;
+      }
+
+      showIfOffline();
+      window.addEventListener("online", showIfOffline);
+      window.addEventListener("offline", showIfOffline);
+
+      // Missing when the page isn't served over HTTPS or from localhost.
+      if (navigator.serviceWorker !== undefined) {
+        // Sent when the page couldn't be loaded, so this is the saved copy.
+        navigator.serviceWorker.addEventListener("message", () => {
+          offlineWarning.hidden = false;
+        });
+        // Fails without a connection, when the saved copy is already there.
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      }
+    </script>
   </body>
 </html>

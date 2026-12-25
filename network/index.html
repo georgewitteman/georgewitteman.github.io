@@ -662,7 +662,8 @@
             const speed = megabits / (milliseconds / 1000);
             element.textContent = `${speed.toFixed(1)} Mbps (${size / 1_000_000} MB in ${(milliseconds / 1000).toFixed(2)} seconds)`;
             hasResult = true;
-            if (milliseconds >= LONG_ENOUGH_MS) {
+            // A short stall can make a tiny transfer look slow.
+            if (milliseconds >= LONG_ENOUGH_MS && size >= 1_000_000) {
               return;
             }
           }
