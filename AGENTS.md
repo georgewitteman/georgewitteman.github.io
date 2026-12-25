@@ -21,13 +21,15 @@ it sits unmaintained. Every change should be judged against that.
   Baseline badge; "newly available" is not enough, since older devices that
   never update won't have it. The only exception is `Temporal`. Keyboard hints
   that other browsers ignore are also fine, like `autocapitalize` and
-  `autocorrect`. Don't use features that
-  are experimental, non-standard, or deprecated (or likely to be). Never use
-  `var`; use `const`/`let`.
+  `autocorrect`, and so are extras a page works without, like
+  `navigator.connection`, if it says when they're missing. Otherwise, don't use
+  features that are experimental, non-standard, or deprecated (or likely to
+  be). Never use `var`; use `const`/`let`.
 - **Use `Temporal` for dates and times**, never `Date`. Don't add fallbacks
   for browsers without it.
 - **Use as few external services as possible.** Each one is something that
-  can disappear. If a page needs one, make it fail gracefully.
+  can disappear. If a page needs one, make it fail gracefully, and check that
+  its terms of service allow it.
 - **Never put untrusted data into HTML.** Write anything from user input,
   APIs, or data files with `textContent`, never `innerHTML`,
   `insertAdjacentHTML`, `document.write`, or `eval`. This is the site's main
@@ -58,7 +60,8 @@ it sits unmaintained. Every change should be judged against that.
   `type`), `autocapitalize`, `autocorrect`, and `spellcheck` to suit what's
   typed, so names, links, and codes aren't capitalized or corrected.
 - **Every page stands alone.** No page loads, frames, or calls code from
-  another page. Each tool's data files are the only exception.
+  another page. The only exceptions are each tool's data files and
+  `network/sw.js`, since a service worker can't be inline.
 - **Give every tool examples.** Show a couple, and put the rest in a closed
   "More examples" section, covering edge cases and invalid input. Use links if
   the input goes in the address, or buttons that fill in the page if it doesn't.
@@ -146,10 +149,13 @@ Keep it short and easy to scan:
   links the iOS icon, since that's the page that gets bookmarked.
 - External services, each of which must fail gracefully: `icanhazip.com`
   (iCloud and IP pages), `cloudflare-dns.com` (iCloud page), the DNS page's
-  example DoH servers (default `cloudflare-dns.com`), and
-  `mask-api.icloud.com` (ranges workflow). The DNS and IP pages' WHOIS links
-  (`bgp.he.net`), the flight page's status link (a Google search), and the
-  decoder's `jwt.io` link are only links, never fetched.
+  example DoH servers (default `cloudflare-dns.com`),
+  `mask-api.icloud.com` (ranges workflow), and the network page's checks,
+  latency endpoints, and `speed.cloudflare.com` (what Cloudflare's own
+  open-source speed test uses). The DNS and IP pages' WHOIS links
+  (`bgp.he.net`), the flight page's status link (a Google search), the
+  decoder's `jwt.io` link, and the network page's other sites are only links,
+  never fetched.
 - `flight-calendar/airports.json`: a one-time snapshot of `mwgg/Airports`
   (MIT, notice in `NOTICE.txt`), never refreshed, with some wrong time zones
   near borders corrected. `airlines.json` is a short
@@ -197,3 +203,11 @@ Keep it short and easy to scan:
   out because the page sets it. Each lookup of a new name or server pushes
   a history entry, like a search page, except from an empty page, so Back
   never lands on an empty form.
+- `network/`: `sw.js` keeps a copy so the page opens offline. It only answers
+  for loading the page, and prefers the server's copy so changes show right
+  away. Don't let it handle the page's tests, which must reach the network.
+- `network/`: don't test Google DNS at `https://8.8.8.8`. Google's terms only
+  allow the ways of reaching it that its documentation describes. They also
+  ask for the page's privacy note.
+- `network/`: the speed test only runs from its button, since it uses a lot of
+  data.
