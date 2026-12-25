@@ -442,7 +442,8 @@
           }
           const jitter = totalChange / Math.max(1, times.length - 1);
 
-          stats.textContent = `median ${Math.round(median)} ms, best ${Math.round(sorted[0])},` +
+          const last = results.at(-1) === null ? "no answer" : `${Math.round(results.at(-1))} ms`;
+          stats.textContent = `last ${last}, median ${Math.round(median)} ms, best ${Math.round(sorted[0])},` +
             ` worst ${Math.round(sorted.at(-1))}, jitter ${Math.round(jitter)}, ${failed}`;
         }
 
