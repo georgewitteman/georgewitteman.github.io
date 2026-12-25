@@ -564,7 +564,8 @@
             }
           }
 
-          await wait(gap, signal);
+          // The first round only connects, so get a result to show right away.
+          await wait(i === 0 ? TEST_GAP_MS : gap, signal);
         }
 
         addLog(signal.aborted ? "Stopped" : "Done");
