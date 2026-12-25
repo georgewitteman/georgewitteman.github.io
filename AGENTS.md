@@ -203,9 +203,10 @@ Keep it short and easy to scan:
   out because the page sets it. Each lookup of a new name or server pushes
   a history entry, like a search page, except from an empty page, so Back
   never lands on an empty form.
-- `network/`: `sw.js` keeps a copy so the page opens offline. It only answers
-  for loading the page, and prefers the server's copy so changes show right
-  away. Don't let it handle the page's tests, which must reach the network.
+- `network/`: `sw.js` keeps a copy so the page opens right away, even offline,
+  and the page offers to reload when the server has a newer one. It only
+  answers for loading the page. Don't let it handle the page's tests, which
+  must reach the network.
 - `network/`: don't test Google DNS at `https://8.8.8.8`. Google's terms only
   allow the ways of reaching it that its documentation describes. They also
   ask for the page's privacy note.

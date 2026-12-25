@@ -1,35 +1,41 @@
-// Keeps a copy of the page so it opens without a connection. Requests in a
-// service worker are relative to its own folder, so "./" is the page.
+// Keeps a copy of the page so it opens right away, even without a
+// connection. Requests in a service worker are relative to its own folder, so
+// "./" is the page.
 
-// The server's copy is used whenever it answers in time, so changes to the
-// page show up right away.
-const WAIT_MS = 2000;
-
+// Updating the copy is done here and not by the page, so that a version of the
+// page with a mistake in it can still be replaced.
 async function fetchLatest() {
   // "no-cache" asks the server if the page changed, even if the browser has
   // a copy that hasn't expired.
   const response = await fetch("./", { cache: "no-cache" });
-  if (response.ok) {
-    const cache = await caches.open("network");
-    await cache.put("./", response.clone());
+  if (!response.ok) {
+    return response;
+  }
+
+  const cache = await caches.open("network");
+  const saved = await cache.match("./");
+  const latestText = await response.clone().text();
+  const isNewer = saved !== undefined && (await saved.text()) !== latestText;
+  await cache.put("./", response.clone());
+  if (isNewer) {
+    await announceNewVersion();
   }
   return response;
 }
 
+async function announceNewVersion() {
+  // A page that's still opening can't be sent messages yet.
+  await new Promise((resolve) => {
+    setTimeout(resolve, 1000);
+  });
+  for (const openPage of await self.clients.matchAll()) {
+    openPage.postMessage("new version");
+  }
+}
+
 async function getPage(latest) {
   const saved = await caches.match("./");
-  if (saved === undefined) {
-    return latest;
-  }
-
-  const savedAfterWait = new Promise((resolve) => {
-    setTimeout(() => resolve(saved), WAIT_MS);
-  });
-  try {
-    return await Promise.race([latest, savedAfterWait]);
-  } catch {
-    return saved;
-  }
+  return saved ?? latest;
 }
 
 self.addEventListener("install", (event) => {
@@ -46,6 +52,6 @@ self.addEventListener("fetch", (event) => {
 
   const latest = fetchLatest();
   event.respondWith(getPage(latest));
-  // Let a slow download finish and be saved for next time.
+  // Keep going after the saved copy is shown. Failing is fine when offline.
   event.waitUntil(latest.catch(() => {}));
 });

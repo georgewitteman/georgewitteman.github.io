@@ -71,6 +71,12 @@
   <body>
     <p><a href="../">&larr; Home</a></p>
     <h1>Network conditions</h1>
+    <div role="status">
+      <p id="new-version" class="warning" hidden>
+        There's a newer version of this page.
+        <button id="reload" type="button">Reload</button>
+      </p>
+    </div>
 
     <h2>Is it working?</h2>
     <p id="verdict" role="status"></p>
@@ -78,7 +84,10 @@
     <p><button id="check-again" type="button">Check again</button></p>
 
     <h2>Connection</h2>
-    <ul id="addresses"></ul>
+    <ul>
+      <li>IPv4: <span id="my-ipv4"></span></li>
+      <li>IPv6: <span id="my-ipv6"></span></li>
+    </ul>
     <p>From <code>cloudflare-dns.com/cdn-cgi/trace</code>:</p>
     <ul id="trace"></ul>
     <p>From the browser's <code>navigator.connection</code>:</p>
@@ -270,25 +279,22 @@
         return { text: "The internet works, over both IPv4 and IPv6.", className: "" };
       }
 
-      function showAddresses(answers) {
-        const list = document.getElementById("addresses");
-        list.textContent = "";
-        for (const [label, answer] of [["IPv4", answers.myIpv4], ["IPv6", answers.myIpv6]]) {
-          const item = addElement(list, "li", `${label}: `);
-          const address = answer === null ? "" : answer.text.trim();
-          // Only an address's characters, in case something else answered.
-          if (!/^[0-9a-f.:]+$/i.test(address)) {
-            item.append("not found");
-            continue;
-          }
-          const query = encodeURIComponent(address);
-          addLink(item, address, `../ip/?ip=${query}`);
-          item.append(" (");
-          addLink(item, "reverse DNS", `../dns/?q=${query}`);
-          item.append(", ");
-          addLink(item, "Private Relay check", `../icloud-private-relay/?ip=${query}`);
-          item.append(")");
+      function showAddress(item, answer) {
+        const address = answer === null ? "" : answer.text.trim();
+        // Only an address's characters, in case something else answered.
+        if (!/^[0-9a-f.:]+$/i.test(address)) {
+          item.textContent = "not found";
+          return;
         }
+
+        const query = encodeURIComponent(address);
+        item.textContent = "";
+        addLink(item, address, `../ip/?ip=${query}`);
+        item.append(" (");
+        addLink(item, "reverse DNS", `../dns/?q=${query}`);
+        item.append(", ");
+        addLink(item, "Private Relay check", `../icloud-private-relay/?ip=${query}`);
+        item.append(")");
       }
 
       // The answer is one "name=value" per line.
@@ -326,9 +332,47 @@
         verdict.textContent = "Checking...";
         verdict.className = "";
 
+        const myIpv4 = document.getElementById("my-ipv4");
+        const myIpv6 = document.getElementById("my-ipv6");
+        myIpv4.textContent = "checking...";
+        myIpv6.textContent = "checking...";
+        const trace = document.getElementById("trace");
+        trace.textContent = "";
+        addElement(trace, "li", "checking...");
+
+        const list = document.getElementById("checks");
+        list.textContent = "";
+        addElement(list, "li", `Browser (navigator.onLine): ${navigator.onLine ? "online" : "offline"}`);
+
+        // Each result is shown as it arrives.
         const answers = {};
         await Promise.all(Object.entries(CHECKS).map(async ([name, check]) => {
-          answers[name] = await request(check.url, check);
+          const item = addElement(list, "li", `${check.label}: `);
+          const result = addElement(item, "span", "checking...");
+          item.append(" ");
+          addElement(item, "code", new URL(check.url, location.href).host, "muted");
+
+          const answer = await request(check.url, check);
+          if (thisCheck !== latestCheck) {
+            return;
+          }
+          answers[name] = answer;
+          result.textContent = answer === null ? "no answer" : `${Math.round(answer.milliseconds)} ms`;
+
+          if (name === "myIpv4") {
+            showAddress(myIpv4, answer);
+          }
+          if (name === "myIpv6") {
+            showAddress(myIpv6, answer);
+          }
+          if (name === "cloudflare") {
+            showTrace(answer);
+          }
+          // Checks with no answer take a while, so don't wait for them to
+          // say that the connection works.
+          if (answer !== null && ["cloudflare", "google", "myIpv4", "myIpv6"].includes(name)) {
+            verdict.textContent = "The internet works. Checking the rest...";
+          }
         }));
         if (thisCheck !== latestCheck) {
           return;
@@ -337,18 +381,6 @@
         const { text, className } = describeConnection(answers);
         verdict.textContent = text;
         verdict.className = className;
-
-        const list = document.getElementById("checks");
-        list.textContent = "";
-        addElement(list, "li", `Browser (navigator.onLine): ${navigator.onLine ? "online" : "offline"}`);
-        for (const [name, check] of Object.entries(CHECKS)) {
-          const answer = answers[name];
-          const result = answer === null ? "no answer" : `${Math.round(answer.milliseconds)} ms`;
-          const item = addElement(list, "li", `${check.label}: ${result} `);
-          addElement(item, "code", new URL(check.url, location.href).host, "muted");
-        }
-        showAddresses(answers);
-        showTrace(answers.cloudflare);
       }
 
       document.getElementById("check-again").addEventListener("click", runChecks);
@@ -692,6 +724,13 @@
       }
 
       saveOfflineCopy();
+
+      // The service worker opens the saved copy, then sends a message if the
+      // server had a newer one. By then the newer one is saved.
+      navigator.serviceWorker?.addEventListener("message", () => {
+        document.getElementById("new-version").hidden = false;
+      });
+      document.getElementById("reload").addEventListener("click", () => location.reload());
     </script>
   </body>
 </html>
