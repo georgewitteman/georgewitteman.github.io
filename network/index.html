@@ -80,6 +80,12 @@
 
     <h2>Is it working?</h2>
     <p id="verdict" role="status"></p>
+    <!-- Not HTTPS on purpose: networks can only replace a plain HTTP page with
+         their sign-in page. -->
+    <p id="sign-in" hidden>
+      <a href="http://captive.apple.com/">Open the network's sign-in page</a>
+      (it just says "Success" if there isn't one)
+    </p>
     <ul id="checks"></ul>
     <p><button id="check-again" type="button">Check again</button></p>
 
@@ -112,6 +118,7 @@
       <button id="watch" type="button">Keep watching</button>
       <button id="stop-latency" type="button" disabled>Stop</button>
     </p>
+    <p id="summary"></p>
     <ul id="log" role="status"></ul>
 
     <form id="add-form" class="row">
@@ -190,28 +197,31 @@
         addElement(parent, "a", text).href = href;
       }
 
-      // Returns { milliseconds, text }, or null if there was no answer. With
+      // Returns { isAnswered, milliseconds, text, problem, isTimeout }. With
       // canRead false, any answer counts but its text is empty: browsers don't
       // let a page read most other sites, only see that they answered.
       async function request(url, { method = "GET", canRead = false } = {}) {
+        const signal = AbortSignal.timeout(TIMEOUT_MS);
         const start = performance.now();
         try {
           const response = await fetch(url, {
             method,
             mode: canRead ? "cors" : "no-cors",
             cache: "no-store",
-            signal: AbortSignal.timeout(TIMEOUT_MS),
+            signal,
           });
           const milliseconds = performance.now() - start;
-          if (!canRead) {
-            return { milliseconds, text: "" };
+          if (canRead && !response.ok) {
+            return { isAnswered: false, problem: `HTTP error ${response.status}`, isTimeout: false };
           }
-          if (!response.ok) {
-            return null;
-          }
-          return { milliseconds, text: await response.text() };
+          const text = canRead ? await response.text() : "";
+          return { isAnswered: true, milliseconds, text };
         } catch {
-          return null;
+          // Browsers don't say why, but how long it took is a hint.
+          const problem = signal.aborted
+            ? `timed out after ${TIMEOUT_MS / 1000} seconds`
+            : `failed after ${Math.round(performance.now() - start)} ms`;
+          return { isAnswered: false, problem, isTimeout: signal.aborted };
         }
       }
 
@@ -230,21 +240,26 @@
         thisSite: { label: "This site", url: location.pathname, method: "HEAD" },
       };
 
-      // Takes each check's answer, or null, by its name in CHECKS.
-      // Returns { text, className }.
+      // Takes each check's answer by its name in CHECKS.
+      // Returns { text, className, maySignIn }.
       function describeConnection(answers) {
-        const hasIpv4 = answers.cloudflareIpv4 !== null || answers.quad9Ipv4 !== null || answers.myIpv4 !== null;
-        const hasIpv6 = answers.cloudflareIpv6 !== null || answers.myIpv6 !== null;
-        const namesWork = [answers.cloudflare, answers.google, answers.myIpv4, answers.myIpv6].some((answer) => answer !== null);
+        const hasIpv4 = answers.cloudflareIpv4.isAnswered || answers.quad9Ipv4.isAnswered || answers.myIpv4.isAnswered;
+        const hasIpv6 = answers.cloudflareIpv6.isAnswered || answers.myIpv6.isAnswered;
+        const namesWork = [answers.cloudflare, answers.google, answers.myIpv4, answers.myIpv6].some((answer) => answer.isAnswered);
 
         if (!hasIpv4 && !hasIpv6 && !namesWork) {
           if (!navigator.onLine) {
             return { text: "Offline: this device isn't connected to a network.", className: "problem" };
           }
+          // This site is left out, since it can be running on this device.
+          const { thisSite, ...others } = answers;
+          const allTimedOut = Object.values(others).every((answer) => answer.isTimeout);
           return {
-            text: "Connected to a network, but nothing on the internet answers." +
-              " The network may need you to sign in, or its own connection is down.",
+            text: "Connected to a network, but nothing on the internet answers. " + (allTimedOut
+              ? "Everything timed out, so the connection is probably down or very weak."
+              : "Some checks failed quickly, so the network may be blocking them until you sign in."),
             className: "problem",
+            maySignIn: true,
           };
         }
         if (!namesWork) {
@@ -255,13 +270,13 @@
         }
 
         const unreachable = [];
-        if (answers.cloudflare === null) {
+        if (!answers.cloudflare.isAnswered) {
           unreachable.push("Cloudflare");
         }
-        if (answers.google === null) {
+        if (!answers.google.isAnswered) {
           unreachable.push("Google");
         }
-        if (answers.thisSite === null) {
+        if (!answers.thisSite.isAnswered) {
           unreachable.push("this site");
         }
         if (unreachable.length > 0) {
@@ -280,7 +295,7 @@
       }
 
       function showAddress(item, answer) {
-        const address = answer === null ? "" : answer.text.trim();
+        const address = answer.isAnswered ? answer.text.trim() : "";
         // Only an address's characters, in case something else answered.
         if (!/^[0-9a-f.:]+$/i.test(address)) {
           item.textContent = "not found";
@@ -301,8 +316,8 @@
       function showTrace(answer) {
         const list = document.getElementById("trace");
         list.textContent = "";
-        if (answer === null) {
-          addElement(list, "li", "no answer");
+        if (!answer.isAnswered) {
+          addElement(list, "li", answer.problem);
           return;
         }
 
@@ -331,6 +346,8 @@
         const verdict = document.getElementById("verdict");
         verdict.textContent = "Checking...";
         verdict.className = "";
+        const signIn = document.getElementById("sign-in");
+        signIn.hidden = true;
 
         const myIpv4 = document.getElementById("my-ipv4");
         const myIpv6 = document.getElementById("my-ipv6");
@@ -357,7 +374,7 @@
             return;
           }
           answers[name] = answer;
-          result.textContent = answer === null ? "no answer" : `${Math.round(answer.milliseconds)} ms`;
+          result.textContent = answer.isAnswered ? `${Math.round(answer.milliseconds)} ms` : answer.problem;
 
           if (name === "myIpv4") {
             showAddress(myIpv4, answer);
@@ -370,7 +387,7 @@
           }
           // Checks with no answer take a while, so don't wait for them to
           // say that the connection works.
-          if (answer !== null && ["cloudflare", "google", "myIpv4", "myIpv6"].includes(name)) {
+          if (answer.isAnswered && ["cloudflare", "google", "myIpv4", "myIpv6"].includes(name)) {
             verdict.textContent = "The internet works. Checking the rest...";
           }
         }));
@@ -378,9 +395,10 @@
           return;
         }
 
-        const { text, className } = describeConnection(answers);
+        const { text, className, maySignIn = false } = describeConnection(answers);
         verdict.textContent = text;
         verdict.className = className;
+        signIn.hidden = !maySignIn;
       }
 
       document.getElementById("check-again").addEventListener("click", runChecks);
@@ -489,6 +507,24 @@
         }).join("");
       }
 
+      function formatSeconds(seconds) {
+        const rounded = Math.round(seconds);
+        if (rounded < 60) {
+          return `${rounded} seconds`;
+        }
+        return `${Math.floor(rounded / 60)} min ${rounded % 60} s`;
+      }
+
+      function showStability({ seconds, rounds, answeredRounds, dropouts, longestDropout }) {
+        // Rounded down, so it's only 100% when nothing was missed.
+        const percent = Math.floor(answeredRounds / rounds * 100);
+        const dropoutText = dropouts === 0
+          ? "no dropouts"
+          : `${dropouts} ${dropouts === 1 ? "dropout" : "dropouts"}, longest about ${formatSeconds(longestDropout)}`;
+        document.getElementById("summary").textContent =
+          `Checked for ${formatSeconds(seconds)}: ${dropoutText}, ${percent}% answered`;
+      }
+
       function addLog(text) {
         const time = Temporal.Now.plainDateTimeISO().toString({ smallestUnit: "second" }).replace("T", " ");
         const item = document.createElement("li");
@@ -524,6 +560,11 @@
         }
         addLog("Started");
 
+        const stability = { seconds: 0, rounds: 0, answeredRounds: 0, dropouts: 0, longestDropout: 0 };
+        document.getElementById("summary").textContent = "";
+        // When the current dropout started, or null.
+        let dropoutStart = null;
+
         let previousFailed = "";
         let previousEnd = Temporal.Now.instant();
         for (let i = 0; i < rounds && !signal.aborted; i += 1) {
@@ -535,7 +576,7 @@
           const answers = await Promise.all(selected.map(async (endpoint) => {
             let answer = await request(endpoint.url, endpoint);
             // The first answer includes connecting, so measure again.
-            if (answer !== null && !endpoint.isConnected) {
+            if (answer.isAnswered && !endpoint.isConnected) {
               endpoint.isConnected = true;
               answer = await request(endpoint.url, endpoint);
             }
@@ -546,20 +587,44 @@
               wasPaused = true;
               return answer;
             }
-            endpoint.results.push(answer === null ? null : answer.milliseconds);
+            endpoint.results.push(answer.isAnswered ? answer.milliseconds : null);
             showLatency(endpoint);
             return answer;
           }));
 
           const end = Temporal.Now.instant();
-          const missedSeconds = Math.round(previousEnd.until(end).total("seconds"));
+          const elapsedSeconds = previousEnd.until(end).total("seconds");
           previousEnd = end;
-          if (missedSeconds > 90) {
-            addLog(`Nothing was checked for ${missedSeconds} seconds, because the page was paused`);
+          if (elapsedSeconds > 90) {
+            addLog(`Nothing was checked for ${Math.round(elapsedSeconds)} seconds, because the page was paused`);
+            // There's no telling what happened in between.
+            dropoutStart = null;
+          } else {
+            stability.seconds += elapsedSeconds;
+          }
+
+          // A dropout is when nothing answers. If only some don't, it's
+          // probably them and not the connection.
+          if (!wasPaused && selected.length > 0) {
+            stability.rounds += 1;
+            const isDropout = answers.every((answer) => !answer.isAnswered);
+            if (isDropout && dropoutStart === null) {
+              dropoutStart = start;
+              stability.dropouts += 1;
+            }
+            if (dropoutStart !== null) {
+              const dropoutSeconds = dropoutStart.until(end).total("seconds");
+              stability.longestDropout = Math.max(stability.longestDropout, dropoutSeconds);
+            }
+            if (!isDropout) {
+              dropoutStart = null;
+              stability.answeredRounds += 1;
+            }
+            showStability(stability);
           }
 
           if (!wasPaused) {
-            const failed = selected.filter((endpoint, index) => answers[index] === null)
+            const failed = selected.filter((endpoint, index) => !answers[index].isAnswered)
               .map((endpoint) => endpoint.name).join(", ");
             if (failed !== previousFailed) {
               addLog(failed === "" ? "Everything answers again" : `No answer from ${failed}`);

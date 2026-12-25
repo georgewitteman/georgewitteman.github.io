@@ -157,8 +157,8 @@ Keep it short and easy to scan:
   latency endpoints, and `speed.cloudflare.com` (what Cloudflare's own
   open-source speed test uses). The DNS and IP pages' WHOIS links
   (`bgp.he.net`), the flight page's status link (a Google search), the
-  decoder's `jwt.io` link, and the network page's other sites are only links,
-  never fetched.
+  decoder's `jwt.io` link, and the network page's other sites and sign-in link
+  (`captive.apple.com`) are only links, never fetched.
 - `flight-calendar/airports.json`: a one-time snapshot of `mwgg/Airports`
   (MIT, notice in `NOTICE.txt`), never refreshed, with some wrong time zones
   near borders corrected. `airlines.json` is a short
