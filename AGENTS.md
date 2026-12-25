@@ -86,11 +86,6 @@ it sits unmaintained. Every change should be judged against that.
   the repo. Stand in for external services that aren't reachable from the
   sandbox.
 
-## Shipping a change
-
-- Once it's checked, merge it straight to `main`. Don't open pull requests.
-- If you're not sure the user wants something, ask before doing it.
-
 ## Code style
 
 Optimize for readability over brevity.
