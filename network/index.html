@@ -140,6 +140,7 @@
         <button type="button" data-address="nowhere.invalid">nowhere.invalid (never answers)</button>
         <button type="button" data-address="http://example.com">http://example.com (invalid: not HTTPS)</button>
         <button type="button" data-address="not a site">not a site (invalid)</button>
+        <button type="button" data-address="name@example.com">name@example.com (invalid: has a username)</button>
       </p>
     </details>
 
@@ -203,8 +204,9 @@
       // Returns { isAnswered, milliseconds, text, problem, isTimeout }. With
       // canRead false, any answer counts but its text is empty: browsers don't
       // let a page read most other sites, only see that they answered.
-      async function request(url, { method = "GET", canRead = false } = {}) {
-        const signal = AbortSignal.timeout(TIMEOUT_MS);
+      async function request(url, { method = "GET", canRead = false, stopSignal = null } = {}) {
+        const timeout = AbortSignal.timeout(TIMEOUT_MS);
+        const signal = stopSignal === null ? timeout : AbortSignal.any([timeout, stopSignal]);
         const start = performance.now();
         try {
           const response = await fetch(url, {
@@ -221,10 +223,10 @@
           return { isAnswered: true, milliseconds, text };
         } catch {
           // Browsers don't say why, but how long it took is a hint.
-          const problem = signal.aborted
+          const problem = timeout.aborted
             ? `timed out after ${TIMEOUT_MS / 1000} seconds`
             : `failed after ${Math.round(performance.now() - start)} ms`;
-          return { isAnswered: false, problem, isTimeout: signal.aborted };
+          return { isAnswered: false, problem, isTimeout: timeout.aborted };
         }
       }
 
@@ -254,8 +256,9 @@
           if (!navigator.onLine) {
             return { text: "Offline: this device isn't connected to a network.", className: "problem" };
           }
-          // This site is left out, since it can be running on this device.
-          const { thisSite, ...others } = answers;
+          // Without IPv6, those checks fail quickly on any network. This site
+          // is left out too, since it can be running on this device.
+          const { thisSite, cloudflareIpv6, myIpv6, ...others } = answers;
           const allTimedOut = Object.values(others).every((answer) => answer.isTimeout);
           return {
             text: "Connected to a network, but nothing on the internet answers. " + (allTimedOut
@@ -287,6 +290,9 @@
             text: `The internet works, but there's no answer from ${unreachable.join(" or ")}. It may be blocked or down.`,
             className: "warning",
           };
+        }
+        if (!hasIpv4 && !hasIpv6) {
+          return { text: "The internet works, but the checks for IPv4 and IPv6 didn't.", className: "warning" };
         }
         if (!hasIpv4) {
           return { text: "The internet works, but only over IPv6.", className: "warning" };
@@ -523,8 +529,8 @@
       }
 
       function showStability({ seconds, rounds, answeredRounds, dropouts, longestDropout }) {
-        // Rounded down, so it's only 100% when nothing was missed.
-        const percent = Math.floor(answeredRounds / rounds * 100);
+        // Rounded down, so it's only 100% without any dropouts.
+        const percent = Math.floor(answeredRounds * 100 / rounds);
         const dropoutText = dropouts === 0
           ? "no dropouts"
           : `${dropouts} ${dropouts === 1 ? "dropout" : "dropouts"}, longest about ${formatSeconds(longestDropout)}`;
@@ -539,12 +545,30 @@
         document.getElementById("log").prepend(item);
       }
 
+      // Ends early if the signal is aborted.
       function wait(milliseconds, signal) {
         return new Promise((resolve) => {
-          setTimeout(resolve, milliseconds);
-          signal.addEventListener("abort", resolve);
+          function finish() {
+            clearTimeout(timer);
+            signal.removeEventListener("abort", finish);
+            resolve();
+          }
+
+          const timer = setTimeout(finish, milliseconds);
+          signal.addEventListener("abort", finish);
+          if (signal.aborted) {
+            finish();
+          }
         });
       }
+
+      // Phones pause a page that isn't showing, which can break requests that
+      // were waiting. That's not the network's fault, so the round it happens
+      // in isn't counted.
+      let wasPaused = false;
+      document.addEventListener("visibilitychange", () => {
+        wasPaused = true;
+      });
 
       const testLatencyButton = document.getElementById("test-latency");
       const watchButton = document.getElementById("watch");
@@ -565,55 +589,62 @@
           endpoint.results = [];
           showLatency(endpoint);
         }
-        addLog("Started");
+        const isAnyTicked = endpoints.some((endpoint) => endpoint.checkbox.checked);
+        addLog(isAnyTicked ? "Started" : "Started, but nothing is ticked");
 
         const stability = { seconds: 0, rounds: 0, answeredRounds: 0, dropouts: 0, longestDropout: 0 };
         document.getElementById("summary").textContent = "";
         // When the current dropout started, or null.
         let dropoutStart = null;
 
-        let previousFailed = "";
+        let previousFailed = [];
         let previousEnd = Temporal.Now.instant();
-        for (let i = 0; i < rounds && !signal.aborted; i += 1) {
+        wasPaused = false;
+        for (let i = 0; i < rounds; i += 1) {
           const selected = endpoints.filter((endpoint) => endpoint.checkbox.checked);
           const start = Temporal.Now.instant();
-          let wasPaused = false;
 
           // Each result is shown as it arrives.
           const answers = await Promise.all(selected.map(async (endpoint) => {
-            let answer = await request(endpoint.url, endpoint);
+            const options = { method: endpoint.method, stopSignal: signal };
+            let answer = await request(endpoint.url, options);
             // The first answer includes connecting, so measure again.
             if (answer.isAnswered && !endpoint.isConnected) {
-              endpoint.isConnected = true;
-              answer = await request(endpoint.url, endpoint);
+              answer = await request(endpoint.url, options);
             }
+            endpoint.isConnected = answer.isAnswered;
 
-            // Phones and sleeping computers pause the page, which can break
-            // requests that were waiting. That's not the network's fault.
+            // Computers that sleep don't always say that the page was paused.
             if (start.until(Temporal.Now.instant()).total("milliseconds") > TIMEOUT_MS * 3) {
               wasPaused = true;
-              return answer;
             }
-            endpoint.results.push(answer.isAnswered ? answer.milliseconds : null);
-            showLatency(endpoint);
+            if (!wasPaused && !signal.aborted) {
+              endpoint.results.push(answer.isAnswered ? answer.milliseconds : null);
+              showLatency(endpoint);
+            }
             return answer;
           }));
+          if (signal.aborted) {
+            break;
+          }
 
           const end = Temporal.Now.instant();
           const elapsedSeconds = previousEnd.until(end).total("seconds");
           previousEnd = end;
-          if (elapsedSeconds > 90) {
+          // Browsers can slow a page that isn't showing to a round a minute.
+          const wasSkipped = wasPaused || elapsedSeconds > 90;
+          if (wasSkipped && elapsedSeconds > 30) {
             addLog(`Nothing was checked for ${Math.round(elapsedSeconds)} seconds, because the page was paused`);
+          }
+
+          if (wasSkipped || selected.length === 0) {
             // There's no telling what happened in between.
             dropoutStart = null;
           } else {
             stability.seconds += elapsedSeconds;
-          }
-
-          // A dropout is when nothing answers. If only some don't, it's
-          // probably them and not the connection.
-          if (!wasPaused && selected.length > 0) {
             stability.rounds += 1;
+            // A dropout is when nothing answers. If only some don't, it's
+            // probably them and not the connection.
             const isDropout = answers.every((answer) => !answer.isAnswered);
             if (isDropout && dropoutStart === null) {
               dropoutStart = start;
@@ -631,15 +662,21 @@
           }
 
           if (!wasPaused) {
-            const failed = selected.filter((endpoint, index) => !answers[index].isAnswered)
-              .map((endpoint) => endpoint.name).join(", ");
-            if (failed !== previousFailed) {
-              addLog(failed === "" ? "Everything answers again" : `No answer from ${failed}`);
-              previousFailed = failed;
+            // One that was unticked hasn't started answering again.
+            previousFailed = previousFailed.filter((endpoint) => selected.includes(endpoint));
+            const failed = selected.filter((endpoint, index) => !answers[index].isAnswered);
+            const names = failed.map((endpoint) => endpoint.name).join(", ");
+            if (names !== previousFailed.map((endpoint) => endpoint.name).join(", ")) {
+              addLog(names === "" ? "Everything answers again" : `No answer from ${names}`);
             }
+            previousFailed = failed;
           }
 
+          wasPaused = false;
           await wait(gap, signal);
+          if (signal.aborted) {
+            break;
+          }
         }
 
         addLog(signal.aborted ? "Stopped" : "Done");
@@ -658,13 +695,18 @@
       function addTypedAddress() {
         addProblem.textContent = "";
         const typed = addressInput.value.trim();
-        const address = typed.includes("://") ? typed : `https://${typed}`;
+        const address = /^https?:/i.test(typed) || typed.includes("://") ? typed : `https://${typed}`;
         // Some browsers accept spaces in a site's name, as "%20".
         if (/\s/.test(typed) || !URL.canParse(address)) {
           addProblem.textContent = "That doesn't look like a site's address.";
           return;
         }
         const url = new URL(address);
+        // Such as an email address. Browsers refuse to request these.
+        if (url.username !== "" || url.password !== "") {
+          addProblem.textContent = "Addresses can't have a username or password.";
+          return;
+        }
         if (url.protocol !== "https:") {
           addProblem.textContent = "Browsers only let this page reach https:// addresses.";
           return;
@@ -762,13 +804,19 @@
       // and doesn't wait in line behind the test's data.
       async function measureLatencyDuring(work, signal) {
         const times = [];
+        let failures = 0;
         let isDone = false;
 
         async function measureRepeatedly() {
-          while (!isDone) {
-            const answer = await request(LATENCY_URL);
-            if (answer.isAnswered && !isDone) {
+          while (!isDone && !signal.aborted) {
+            const answer = await request(LATENCY_URL, { stopSignal: signal });
+            if (isDone) {
+              return;
+            }
+            if (answer.isAnswered) {
               times.push(answer.milliseconds);
+            } else {
+              failures += 1;
             }
             await wait(TEST_GAP_MS, signal);
           }
@@ -780,7 +828,11 @@
         } finally {
           isDone = true;
         }
-        return times.length === 0 ? "not measured" : `${Math.round(getMedian(times))} ms`;
+        if (times.length === 0) {
+          return failures === 0 ? "not measured" : "no answer";
+        }
+        const failed = failures === 0 ? "" : ` (${failures} of ${times.length + failures} failed)`;
+        return `${Math.round(getMedian(times))} ms${failed}`;
       }
 
       const testSpeedButton = document.getElementById("test-speed");
@@ -807,7 +859,7 @@
           // Connect to both servers first, so that isn't part of the time.
           await Promise.all([
             download(0, AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)])),
-            request(LATENCY_URL),
+            request(LATENCY_URL, { stopSignal: signal }),
           ]);
 
           const idle = await measureLatencyDuring(wait(IDLE_LATENCY_MS, signal), signal);
