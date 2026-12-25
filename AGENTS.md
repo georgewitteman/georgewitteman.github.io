@@ -213,5 +213,5 @@ Keep it short and easy to scan:
 - `network/`: don't test Google DNS at `https://8.8.8.8`. Google's terms only
   allow the ways of reaching it that its documentation describes. They also
   ask for the page's privacy note.
-- `network/`: the speed test only runs from its button, since it uses a lot of
-  data.
+- `network/`: the speed tests only run from their buttons, since they use
+  a lot of data.

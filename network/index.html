@@ -145,16 +145,19 @@
 
     <h2>Speed</h2>
     <p>
-      Uses <code>speed.cloudflare.com</code>. A fast connection can use over
-      200 MB of data. Test latency at the same time to see if it gets worse
-      when the connection is busy.
+      Uses <code>speed.cloudflare.com</code>. The full test can use over 200 MB
+      of data on a fast connection. The small one uses about 2 MB, but is only
+      a rough guess and reads low on fast connections. If latency jumps while
+      downloading or uploading, calls may break up when the connection is busy.
     </p>
     <p>
-      <button id="test-speed" type="button">Test speed</button>
+      <button id="test-speed" type="button">Full test</button>
+      <button id="test-speed-small" type="button">Small test</button>
       <button id="stop-speed" type="button" disabled>Stop</button>
     </p>
     <p>Download: <span id="download">not tested</span></p>
     <p>Upload: <span id="upload">not tested</span></p>
+    <p>Latency: <span id="speed-latency">not tested</span></p>
     <p id="speed-problem" class="problem" role="status"></p>
 
     <h2>Other sites</h2>
@@ -475,6 +478,11 @@
       addEndpoint("Quad9 DNS", `https://dns10.quad9.net/dns-query${DNS_QUERY}`, "GET");
       addEndpoint("This site", location.pathname, "HEAD");
 
+      function getMedian(times) {
+        const sorted = times.toSorted((a, b) => a - b);
+        return sorted[Math.floor(sorted.length / 2)];
+      }
+
       function showLatency({ results, stats, graph }) {
         const times = results.filter((result) => result !== null);
         const failed = `${results.length - times.length} of ${results.length} failed`;
@@ -482,7 +490,6 @@
           stats.textContent = results.length === 0 ? "" : failed;
         } else {
           const sorted = times.toSorted((a, b) => a - b);
-          const median = sorted[Math.floor(sorted.length / 2)];
 
           // Jitter is how much the time changes from one request to the next.
           let totalChange = 0;
@@ -492,7 +499,7 @@
           const jitter = totalChange / Math.max(1, times.length - 1);
 
           const last = results.at(-1) === null ? "no answer" : `${Math.round(results.at(-1))} ms`;
-          stats.textContent = `last ${last}, median ${Math.round(median)} ms, best ${Math.round(sorted[0])},` +
+          stats.textContent = `last ${last}, median ${Math.round(getMedian(times))} ms, best ${Math.round(sorted[0])},` +
             ` worst ${Math.round(sorted.at(-1))}, jitter ${Math.round(jitter)}, ${failed}`;
         }
 
@@ -687,8 +694,12 @@
       // Each size is tried in turn until one takes long enough to measure.
       const DOWNLOAD_SIZES = [100_000, 1_000_000, 10_000_000, 25_000_000, 100_000_000];
       const UPLOAD_SIZES = [100_000, 1_000_000, 10_000_000, 25_000_000, 50_000_000];
+      const SMALL_DOWNLOAD_SIZES = [100_000, 1_000_000];
+      const SMALL_UPLOAD_SIZES = [100_000, 500_000];
       const LONG_ENOUGH_MS = 1000;
       const SPEED_TIMEOUT_MS = 30000;
+      const IDLE_LATENCY_MS = 1500;
+      const LATENCY_URL = `https://cloudflare-dns.com/dns-query${DNS_QUERY}`;
 
       async function download(size, signal) {
         const response = await fetch(`https://speed.cloudflare.com/__down?bytes=${size}`, { cache: "no-store", signal });
@@ -716,58 +727,108 @@
       async function measureSpeed(transfer, sizes, element, stopSignal) {
         element.textContent = "testing...";
         let hasResult = false;
-        try {
-          for (const size of sizes) {
-            const signal = AbortSignal.any([stopSignal, AbortSignal.timeout(SPEED_TIMEOUT_MS)]);
-            const start = performance.now();
+        for (const size of sizes) {
+          const signal = AbortSignal.any([stopSignal, AbortSignal.timeout(SPEED_TIMEOUT_MS)]);
+          const start = performance.now();
+          try {
             await transfer(size, signal);
-            const milliseconds = performance.now() - start;
-
-            const megabits = size * 8 / 1_000_000;
-            const speed = megabits / (milliseconds / 1000);
-            element.textContent = `${speed.toFixed(1)} Mbps (${size / 1_000_000} MB in ${(milliseconds / 1000).toFixed(2)} seconds)`;
-            hasResult = true;
-            // A short stall can make a tiny transfer look slow.
-            if (milliseconds >= LONG_ENOUGH_MS && size >= 1_000_000) {
-              return;
+          } catch (error) {
+            if (!hasResult) {
+              element.textContent = "no result";
             }
+            if (!hasResult || stopSignal.aborted) {
+              throw error;
+            }
+            // A smaller size's result is still useful, like on a connection
+            // too slow for this one.
+            element.append(`, but ${size / 1_000_000} MB didn't finish: ${error.message}`);
+            return;
           }
-        } catch (error) {
-          // A smaller size's result is still useful.
-          if (!hasResult) {
-            element.textContent = "no result";
+          const milliseconds = performance.now() - start;
+
+          const megabits = size * 8 / 1_000_000;
+          const speed = megabits / (milliseconds / 1000);
+          element.textContent = `${speed.toFixed(1)} Mbps (${size / 1_000_000} MB in ${(milliseconds / 1000).toFixed(2)} seconds)`;
+          hasResult = true;
+          // A short stall can make a tiny transfer look slow.
+          if (milliseconds >= LONG_ENOUGH_MS && size >= 1_000_000) {
+            return;
           }
-          throw error;
         }
       }
 
+      // Measures latency until the work is done, and returns it as text. It
+      // uses another server than the speed test, so it has its own connection
+      // and doesn't wait in line behind the test's data.
+      async function measureLatencyDuring(work, signal) {
+        const times = [];
+        let isDone = false;
+
+        async function measureRepeatedly() {
+          while (!isDone) {
+            const answer = await request(LATENCY_URL);
+            if (answer.isAnswered && !isDone) {
+              times.push(answer.milliseconds);
+            }
+            await wait(TEST_GAP_MS, signal);
+          }
+        }
+
+        measureRepeatedly();
+        try {
+          await work;
+        } finally {
+          isDone = true;
+        }
+        return times.length === 0 ? "not measured" : `${Math.round(getMedian(times))} ms`;
+      }
+
       const testSpeedButton = document.getElementById("test-speed");
+      const testSpeedSmallButton = document.getElementById("test-speed-small");
       const stopSpeedButton = document.getElementById("stop-speed");
       const speedProblem = document.getElementById("speed-problem");
       let speedStopper = new AbortController();
 
-      testSpeedButton.addEventListener("click", async () => {
+      async function runSpeedTest(downloadSizes, uploadSizes) {
         testSpeedButton.disabled = true;
+        testSpeedSmallButton.disabled = true;
         stopSpeedButton.disabled = false;
         speedProblem.textContent = "";
         speedStopper = new AbortController();
         const { signal } = speedStopper;
         const downloadResult = document.getElementById("download");
         const uploadResult = document.getElementById("upload");
+        const latencyResult = document.getElementById("speed-latency");
         downloadResult.textContent = "not tested";
         uploadResult.textContent = "not tested";
+        latencyResult.textContent = "testing...";
 
         try {
-          // Connect first, so that isn't part of the time.
-          await download(0, AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]));
-          await measureSpeed(download, DOWNLOAD_SIZES, downloadResult, signal);
-          await measureSpeed(upload, UPLOAD_SIZES, uploadResult, signal);
+          // Connect to both servers first, so that isn't part of the time.
+          await Promise.all([
+            download(0, AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)])),
+            request(LATENCY_URL),
+          ]);
+
+          const idle = await measureLatencyDuring(wait(IDLE_LATENCY_MS, signal), signal);
+          latencyResult.textContent = `${idle} idle`;
+          const downloading = await measureLatencyDuring(measureSpeed(download, downloadSizes, downloadResult, signal), signal);
+          latencyResult.append(`, ${downloading} while downloading`);
+          const uploading = await measureLatencyDuring(measureSpeed(upload, uploadSizes, uploadResult, signal), signal);
+          latencyResult.append(`, ${uploading} while uploading`);
         } catch (error) {
           speedProblem.textContent = signal.aborted ? "Stopped early." : `The test stopped early: ${error.message}`;
+          if (latencyResult.textContent === "testing...") {
+            latencyResult.textContent = "no result";
+          }
         }
         testSpeedButton.disabled = false;
+        testSpeedSmallButton.disabled = false;
         stopSpeedButton.disabled = true;
-      });
+      }
+
+      testSpeedButton.addEventListener("click", () => runSpeedTest(DOWNLOAD_SIZES, UPLOAD_SIZES));
+      testSpeedSmallButton.addEventListener("click", () => runSpeedTest(SMALL_DOWNLOAD_SIZES, SMALL_UPLOAD_SIZES));
       stopSpeedButton.addEventListener("click", () => speedStopper.abort());
 
       // --- This page ---
