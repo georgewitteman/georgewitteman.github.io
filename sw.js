@@ -27,7 +27,7 @@ async function getPage(event) {
     if (saved === undefined) {
       throw error;
     }
-    event.waitUntil(announceSavedCopy());
+    event.waitUntil(announceSavedCopy(event.resultingClientId));
     return saved;
   }
 
@@ -39,14 +39,10 @@ async function getPage(event) {
 
 // Being on a network doesn't mean the internet works, so the page can't always
 // tell that it's offline.
-async function announceSavedCopy() {
-  // A page that's still opening can't be sent messages yet.
-  await new Promise((resolve) => {
-    setTimeout(resolve, 1000);
-  });
-  for (const openPage of await self.clients.matchAll()) {
-    openPage.postMessage("saved copy");
-  }
+async function announceSavedCopy(pageId) {
+  // Waits for the page to open. It's missing if the page was closed already.
+  const openedPage = await self.clients.get(pageId);
+  openedPage?.postMessage("saved copy");
 }
 
 self.addEventListener("install", (event) => {

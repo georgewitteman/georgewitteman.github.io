@@ -895,13 +895,14 @@
           return;
         }
         try {
-          await navigator.serviceWorker.register("sw.js");
+          // Fails without a connection, when it may be registered already.
+          await navigator.serviceWorker.register("sw.js").catch(() => {});
           await navigator.serviceWorker.ready;
-          status.textContent = "saved, so this page opens without a connection";
+          if (await caches.match("./") !== undefined) {
+            status.textContent = "saved, so this page opens without a connection";
+          }
         } catch (error) {
-          // Without a connection the saved copy is still there.
-          const saved = await caches.match("./");
-          status.textContent = saved === undefined ? `not saved: ${error.message}` : "saved, so this page opens without a connection";
+          status.textContent = `not saved: ${error.message}`;
         }
       }
 
@@ -909,8 +910,10 @@
 
       // The service worker opens the saved copy, then sends a message if the
       // server had a newer one. By then the newer one is saved.
-      navigator.serviceWorker?.addEventListener("message", () => {
-        document.getElementById("new-version").hidden = false;
+      navigator.serviceWorker?.addEventListener("message", (event) => {
+        if (event.data === "new version") {
+          document.getElementById("new-version").hidden = false;
+        }
       });
       document.getElementById("reload").addEventListener("click", () => location.reload());
     </script>

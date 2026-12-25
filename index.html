@@ -51,14 +51,18 @@
       }
 
       showIfOffline();
+      // Going Back can show the old page again without running it again.
+      window.addEventListener("pageshow", showIfOffline);
       window.addEventListener("online", showIfOffline);
       window.addEventListener("offline", showIfOffline);
 
       // Missing when the page isn't served over HTTPS or from localhost.
       if (navigator.serviceWorker !== undefined) {
         // Sent when the page couldn't be loaded, so this is the saved copy.
-        navigator.serviceWorker.addEventListener("message", () => {
-          offlineWarning.hidden = false;
+        navigator.serviceWorker.addEventListener("message", (event) => {
+          if (event.data === "saved copy") {
+            offlineWarning.hidden = false;
+          }
         });
         // Fails without a connection, when the saved copy is already there.
         navigator.serviceWorker.register("sw.js").catch(() => {});
