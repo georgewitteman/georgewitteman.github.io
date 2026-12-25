@@ -420,8 +420,7 @@
 
       // --- Latency ---
 
-      // One more than the number of results, since the first is left out.
-      const TEST_ROUNDS = 21;
+      const TEST_ROUNDS = 20;
       const TEST_GAP_MS = 200;
       const WATCH_GAP_MS = 5000;
       const GRAPH_LENGTH = 30;
@@ -528,14 +527,31 @@
         let previousFailed = "";
         let previousEnd = Temporal.Now.instant();
         for (let i = 0; i < rounds && !signal.aborted; i += 1) {
-          const start = Temporal.Now.instant();
           const selected = endpoints.filter((endpoint) => endpoint.checkbox.checked);
-          const answers = await Promise.all(selected.map((endpoint) => request(endpoint.url, endpoint)));
-          const end = Temporal.Now.instant();
+          const start = Temporal.Now.instant();
+          let wasPaused = false;
 
-          // Phones and sleeping computers pause the page, which can break
-          // requests that were waiting. That's not the network's fault.
-          const wasPaused = start.until(end).total("milliseconds") > TIMEOUT_MS * 2;
+          // Each result is shown as it arrives.
+          const answers = await Promise.all(selected.map(async (endpoint) => {
+            let answer = await request(endpoint.url, endpoint);
+            // The first answer includes connecting, so measure again.
+            if (answer !== null && !endpoint.isConnected) {
+              endpoint.isConnected = true;
+              answer = await request(endpoint.url, endpoint);
+            }
+
+            // Phones and sleeping computers pause the page, which can break
+            // requests that were waiting. That's not the network's fault.
+            if (start.until(Temporal.Now.instant()).total("milliseconds") > TIMEOUT_MS * 3) {
+              wasPaused = true;
+              return answer;
+            }
+            endpoint.results.push(answer === null ? null : answer.milliseconds);
+            showLatency(endpoint);
+            return answer;
+          }));
+
+          const end = Temporal.Now.instant();
           const missedSeconds = Math.round(previousEnd.until(end).total("seconds"));
           previousEnd = end;
           if (missedSeconds > 90) {
@@ -543,29 +559,15 @@
           }
 
           if (!wasPaused) {
-            const failedNames = [];
-            selected.forEach((endpoint, index) => {
-              const answer = answers[index];
-              if (answer === null) {
-                failedNames.push(endpoint.name);
-              }
-              if (answer !== null && !endpoint.isConnected) {
-                endpoint.isConnected = true;
-                return;
-              }
-              endpoint.results.push(answer === null ? null : answer.milliseconds);
-              showLatency(endpoint);
-            });
-
-            const failed = failedNames.join(", ");
+            const failed = selected.filter((endpoint, index) => answers[index] === null)
+              .map((endpoint) => endpoint.name).join(", ");
             if (failed !== previousFailed) {
               addLog(failed === "" ? "Everything answers again" : `No answer from ${failed}`);
               previousFailed = failed;
             }
           }
 
-          // The first round only connects, so get a result to show right away.
-          await wait(i === 0 ? TEST_GAP_MS : gap, signal);
+          await wait(gap, signal);
         }
 
         addLog(signal.aborted ? "Stopped" : "Done");
