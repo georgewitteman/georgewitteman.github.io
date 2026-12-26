@@ -65,8 +65,19 @@
         gap: 0.5rem;
         margin: 0.25rem 0;
       }
-      .amount {
+      .amount,
+      .running-total {
         text-align: right;
+      }
+      /* The iPhone keyboard can push the total at the top out of view, so the row
+         being typed in shows it instead of its amount, unless it has a problem. */
+      .running-total,
+      .row:focus-within .amount {
+        display: none;
+      }
+      .row:focus-within .amount + .running-total {
+        display: block;
+        font-weight: bold;
       }
     </style>
   </head>
@@ -136,9 +147,11 @@
         label.htmlFor = input.id;
 
         const amount = document.createElement("span");
-        row.append(label, input, amount);
+        const runningTotal = document.createElement("span");
+        runningTotal.className = "running-total";
+        row.append(label, input, amount, runningTotal);
         parent.append(row);
-        return { cents, input, amount };
+        return { cents, input, amount, runningTotal };
       }
 
       function showTotal() {
@@ -163,6 +176,10 @@
         // A total that leaves something out could be mistaken for the real one.
         total.textContent = hasProblem ? "Fix the count in red" : `Total: ${dollars.format(totalCents / 100)}`;
         total.className = hasProblem ? "problem" : "";
+        for (const { runningTotal } of rows) {
+          runningTotal.textContent = total.textContent;
+          runningTotal.classList.toggle("problem", hasProblem);
+        }
       }
 
       // Asks first, since a count can take a while to redo.
@@ -184,39 +201,6 @@
         ...COINS.map(([name, cents]) => addRow(coins, name, cents)),
       ];
       showTotal();
-
-      // While the keyboard is open on an iPhone, the visible part of the page
-      // slides around inside the area that "sticky" uses, which can hide the
-      // total. offsetTop is how far down it slid. Safari reports that too late
-      // to follow it smoothly, so hide the total until the sliding stops.
-      const STOPPED_MS = 150;
-      let totalTop = 0;
-      let stoppedTimer;
-
-      function getVisibleTop() {
-        const isTyping = document.activeElement?.tagName === "INPUT";
-        return isTyping ? visualViewport.offsetTop : 0;
-      }
-
-      function keepTotalVisible() {
-        clearTimeout(stoppedTimer);
-        if (getVisibleTop() === totalTop) {
-          total.style.visibility = "visible";
-          return;
-        }
-
-        total.style.visibility = "hidden";
-        stoppedTimer = setTimeout(() => {
-          totalTop = getVisibleTop();
-          total.style.top = `${totalTop}px`;
-          total.style.visibility = "visible";
-        }, STOPPED_MS);
-      }
-
-      visualViewport.addEventListener("scroll", keepTotalVisible);
-      visualViewport.addEventListener("resize", keepTotalVisible);
-      document.addEventListener("focusin", keepTotalVisible);
-      document.addEventListener("focusout", keepTotalVisible);
 
       document.getElementById("clear").addEventListener("click", () => {
         replaceCounts([]);
