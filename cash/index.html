@@ -185,15 +185,38 @@
       ];
       showTotal();
 
-      // Opening the keyboard on an iPhone slides the visible part of the page
-      // down inside the area that "sticky" uses, which would hide the total.
-      // offsetTop is how far down it slid.
+      // While the keyboard is open on an iPhone, the visible part of the page
+      // slides around inside the area that "sticky" uses, which can hide the
+      // total. offsetTop is how far down it slid. Safari reports that too late
+      // to follow it smoothly, so hide the total until the sliding stops.
+      const STOPPED_MS = 150;
+      let totalTop = 0;
+      let stoppedTimer;
+
+      function getVisibleTop() {
+        const isTyping = document.activeElement?.tagName === "INPUT";
+        return isTyping ? visualViewport.offsetTop : 0;
+      }
+
       function keepTotalVisible() {
-        total.style.top = `${visualViewport.offsetTop}px`;
+        clearTimeout(stoppedTimer);
+        if (getVisibleTop() === totalTop) {
+          total.style.visibility = "visible";
+          return;
+        }
+
+        total.style.visibility = "hidden";
+        stoppedTimer = setTimeout(() => {
+          totalTop = getVisibleTop();
+          total.style.top = `${totalTop}px`;
+          total.style.visibility = "visible";
+        }, STOPPED_MS);
       }
 
       visualViewport.addEventListener("scroll", keepTotalVisible);
       visualViewport.addEventListener("resize", keepTotalVisible);
+      document.addEventListener("focusin", keepTotalVisible);
+      document.addEventListener("focusout", keepTotalVisible);
 
       document.getElementById("clear").addEventListener("click", () => {
         replaceCounts([]);
