@@ -185,6 +185,16 @@
       ];
       showTotal();
 
+      // Opening the keyboard on an iPhone slides the visible part of the page
+      // down inside the area that "sticky" uses, which would hide the total.
+      // offsetTop is how far down it slid.
+      function keepTotalVisible() {
+        total.style.top = `${visualViewport.offsetTop}px`;
+      }
+
+      visualViewport.addEventListener("scroll", keepTotalVisible);
+      visualViewport.addEventListener("resize", keepTotalVisible);
+
       document.getElementById("clear").addEventListener("click", () => {
         replaceCounts([]);
       });
