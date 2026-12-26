@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Cash counter</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        max-width: 40rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        overflow-wrap: break-word;
+      }
+      /* How form controls look is left to the browser, which draws them itself as
+         long as their border and background aren't set. Their default font is too
+         small: iOS Safari zooms in on focusing anything below 16px. */
+      input,
+      select,
+      textarea,
+      button {
+        box-sizing: border-box;
+        padding: 0.5rem;
+        font: inherit;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+      }
+      /* Leaves a gap between rows of buttons. */
+      button {
+        margin: 0.125rem 0;
+      }
+      .muted {
+        opacity: 0.7;
+      }
+      .problem {
+        color: light-dark(firebrick, lightcoral);
+      }
+      .warning {
+        color: light-dark(#a35200, orange);
+      }
+      /* Stays at the top while scrolling, so the total is always in view. Canvas
+         is the page's own background color. */
+      #total {
+        position: sticky;
+        top: 0;
+        margin: 0;
+        padding: 0.5rem 0;
+        background: Canvas;
+        font-size: 1.5rem;
+        font-weight: bold;
+      }
+      /* Keeps the total from covering a field when moving up to it. */
+      html {
+        scroll-padding-top: 4rem;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 4rem 6rem 1fr;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0.25rem 0;
+      }
+      .amount {
+        text-align: right;
+      }
+    </style>
+  </head>
+  <body>
+    <p><a href="../">&larr; Home</a></p>
+    <h1>Cash counter</h1>
+    <p>Enter how many you have of each US bill and coin. Leave the rest blank.</p>
+    <p id="total" role="status"></p>
+    <h2>Bills</h2>
+    <div id="bills"></div>
+    <h2>Coins</h2>
+    <div id="coins"></div>
+    <p><button id="clear" type="button">Clear all</button></p>
+    <!-- Counts from the largest bill to the smallest coin. -->
+    <p>
+      <span class="muted">Examples:</span>
+      <button type="button" data-example="0,0,5,2,4,0,30,0,0,40,50,40,100">Cash drawer</button>
+      <button type="button" data-example=",,,,,,,,,7,4,3,12">Pocket change</button>
+    </p>
+    <details>
+      <summary>More examples</summary>
+      <p>
+        <button type="button" data-example="1,1,1,1,1,1,1,1,1,1,1,1,1">One of each</button>
+        <button type="button" data-example="999999">Largest count</button>
+        <button type="button" data-example=",,1.5">Not a whole number (invalid)</button>
+        <button type="button" data-example=",,,-2">Negative (invalid)</button>
+        <button type="button" data-example=",,,,,,1000000">Too many (invalid)</button>
+      </p>
+    </details>
+
+    <script>
+      // Values are in cents, since adding fractions of a dollar isn't exact.
+      const BILLS = [
+        ["$100", 10000],
+        ["$50", 5000],
+        ["$20", 2000],
+        ["$10", 1000],
+        ["$5", 500],
+        ["$2", 200],
+        ["$1", 100],
+      ];
+      const COINS = [
+        ["$1 coin", 100],
+        ["50\u00a2", 50],
+        ["25\u00a2", 25],
+        ["10\u00a2", 10],
+        ["5\u00a2", 5],
+        ["1\u00a2", 1],
+      ];
+
+      const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+      const total = document.getElementById("total");
+
+      function addRow(parent, name, cents) {
+        const row = document.createElement("div");
+        row.className = "row";
+
+        const input = document.createElement("input");
+        input.id = `${parent.id}-${cents}`;
+        input.inputMode = "numeric";
+        input.autocomplete = "off";
+        input.placeholder = "0";
+        input.addEventListener("input", showTotal);
+
+        const label = document.createElement("label");
+        label.textContent = name;
+        label.htmlFor = input.id;
+
+        const amount = document.createElement("span");
+        row.append(label, input, amount);
+        parent.append(row);
+        return { cents, input, amount };
+      }
+
+      function showTotal() {
+        let totalCents = 0;
+        let hasProblem = false;
+        for (const { cents, input, amount } of rows) {
+          const text = input.value.trim();
+          if (!/^\d{0,6}$/.test(text)) {
+            amount.textContent = "Use a whole number up to 999,999";
+            amount.className = "problem";
+            hasProblem = true;
+            continue;
+          }
+
+          // Blank counts as 0.
+          const rowCents = Number(text) * cents;
+          amount.textContent = rowCents === 0 ? "" : dollars.format(rowCents / 100);
+          amount.className = "amount";
+          totalCents += rowCents;
+        }
+
+        // A total that leaves something out could be mistaken for the real one.
+        total.textContent = hasProblem ? "Fix the count in red" : `Total: ${dollars.format(totalCents / 100)}`;
+        total.className = hasProblem ? "problem" : "";
+      }
+
+      // Asks first, since a count can take a while to redo.
+      function replaceCounts(counts) {
+        const isEmpty = rows.every(({ input }) => input.value === "");
+        if (!isEmpty && !confirm("Clear the counts on the page?")) {
+          return;
+        }
+        rows.forEach(({ input }, index) => {
+          input.value = counts[index] ?? "";
+        });
+        showTotal();
+      }
+
+      const bills = document.getElementById("bills");
+      const coins = document.getElementById("coins");
+      const rows = [
+        ...BILLS.map(([name, cents]) => addRow(bills, name, cents)),
+        ...COINS.map(([name, cents]) => addRow(coins, name, cents)),
+      ];
+      showTotal();
+
+      document.getElementById("clear").addEventListener("click", () => {
+        replaceCounts([]);
+      });
+
+      for (const button of document.querySelectorAll("[data-example]")) {
+        button.addEventListener("click", () => {
+          replaceCounts(button.dataset.example.split(","));
+        });
+      }
+    </script>
+  </body>
+</html>
