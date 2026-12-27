@@ -79,7 +79,8 @@
     </div>
 
     <h2>Is it working?</h2>
-    <p id="verdict" role="status"></p>
+    <!-- The time is outside the status, so screen readers don't read every tick. -->
+    <p><span id="verdict" role="status"></span><span id="verdict-progress"></span></p>
     <!-- Not HTTPS on purpose: networks can only replace a plain HTTP page with
          their sign-in page. -->
     <p id="sign-in" hidden>
@@ -375,6 +376,10 @@
         const verdict = document.getElementById("verdict");
         verdict.textContent = "Checking...";
         verdict.className = "";
+        // A new element each time, so an older check can't write to it.
+        const progress = document.getElementById("verdict-progress");
+        progress.textContent = "";
+        const stopProgress = showElapsed(addElement(progress, "span"));
         const signIn = document.getElementById("sign-in");
         signIn.hidden = true;
 
@@ -420,6 +425,7 @@
             verdict.textContent = "The internet works. Checking the rest...";
           }
         }));
+        stopProgress();
         if (thisCheck !== latestCheck) {
           return;
         }
