@@ -119,6 +119,7 @@
       <button id="watch" type="button">Keep watching</button>
       <button id="stop-latency" type="button" disabled>Stop</button>
     </p>
+    <p id="next-check"></p>
     <p id="summary"></p>
     <ul id="log" role="status"></ul>
 
@@ -589,6 +590,22 @@
         });
       }
 
+      // Counts down in the element until the returned function is called. Only
+      // for show: browsers slow down timers on pages that aren't showing, so
+      // the wait itself is one timer and not a chain of these.
+      function showCountdown(element, milliseconds) {
+        const end = performance.now() + milliseconds;
+
+        function show() {
+          const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000));
+          element.textContent = `Next check in ${seconds} s`;
+        }
+
+        show();
+        const timer = setInterval(show, 100);
+        return () => clearInterval(timer);
+      }
+
       // Phones pause a page that isn't showing, which can break requests that
       // were waiting. That's not the network's fault, so the round it happens
       // in isn't counted.
@@ -627,7 +644,9 @@
         let previousFailed = [];
         let previousEnd = Temporal.Now.instant();
         wasPaused = false;
+        const nextCheck = document.getElementById("next-check");
         for (let i = 0; i < rounds; i += 1) {
+          nextCheck.textContent = "Checking...";
           const selected = endpoints.filter((endpoint) => endpoint.checkbox.checked);
           const start = Temporal.Now.instant();
 
@@ -700,12 +719,16 @@
           }
 
           wasPaused = false;
+          // A shorter wait would only flicker.
+          const stopCountdown = gap >= 1000 ? showCountdown(nextCheck, gap) : () => {};
           await wait(gap, signal);
+          stopCountdown();
           if (signal.aborted) {
             break;
           }
         }
 
+        nextCheck.textContent = "";
         addLog(signal.aborted ? "Stopped" : "Done");
         testLatencyButton.disabled = false;
         watchButton.disabled = false;
