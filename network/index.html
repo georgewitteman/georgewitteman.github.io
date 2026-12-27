@@ -158,7 +158,7 @@
     </p>
     <p>Download: <span id="download">not tested</span></p>
     <p>Upload: <span id="upload">not tested</span></p>
-    <p>Latency: <span id="speed-latency">not tested</span></p>
+    <p>Latency: <span id="speed-latency">not tested</span><span id="speed-latency-progress"></span></p>
     <p id="speed-problem" class="problem" role="status"></p>
 
     <h2>Other sites</h2>
@@ -201,12 +201,30 @@
         addElement(parent, "a", text).href = href;
       }
 
+      // Counts up in the element until the returned function is called, which
+      // empties it. Starts after a moment, so quick answers don't make it flicker.
+      function showElapsed(element) {
+        const start = performance.now();
+        const timer = setInterval(() => {
+          const milliseconds = performance.now() - start;
+          if (milliseconds >= 500) {
+            element.textContent = ` waiting ${(milliseconds / 1000).toFixed(1)} s`;
+          }
+        }, 100);
+        return () => {
+          clearInterval(timer);
+          element.textContent = "";
+        };
+      }
+
       // Returns { isAnswered, milliseconds, text, problem, isTimeout }. With
       // canRead false, any answer counts but its text is empty: browsers don't
-      // let a page read most other sites, only see that they answered.
-      async function request(url, { method = "GET", canRead = false, stopSignal = null } = {}) {
+      // let a page read most other sites, only see that they answered. The time
+      // so far is shown in the progress element.
+      async function request(url, { method = "GET", canRead = false, stopSignal = null, progress }) {
         const timeout = AbortSignal.timeout(TIMEOUT_MS);
         const signal = stopSignal === null ? timeout : AbortSignal.any([timeout, stopSignal]);
+        const stopProgress = showElapsed(progress);
         const start = performance.now();
         try {
           const response = await fetch(url, {
@@ -227,6 +245,8 @@
             ? `timed out after ${TIMEOUT_MS / 1000} seconds`
             : `failed after ${Math.round(performance.now() - start)} ms`;
           return { isAnswered: false, problem, isTimeout: timeout.aborted };
+        } finally {
+          stopProgress();
         }
       }
 
@@ -378,7 +398,7 @@
           item.append(" ");
           addElement(item, "code", new URL(check.url, location.href).host, "muted");
 
-          const answer = await request(check.url, check);
+          const answer = await request(check.url, { ...check, progress: result });
           if (thisCheck !== latestCheck) {
             return;
           }
@@ -472,7 +492,8 @@
           method,
           checkbox,
           stats: addElement(item, "div"),
-          graph: addElement(item, "div", "", "graph"),
+          graph: addElement(item, "span", "", "graph"),
+          progress: addElement(item, "span"),
           isConnected: false,
           // Milliseconds, or null for no answer.
           results: [],
@@ -606,7 +627,7 @@
 
           // Each result is shown as it arrives.
           const answers = await Promise.all(selected.map(async (endpoint) => {
-            const options = { method: endpoint.method, stopSignal: signal };
+            const options = { method: endpoint.method, stopSignal: signal, progress: endpoint.progress };
             let answer = await request(endpoint.url, options);
             // The first answer includes connecting, so measure again.
             if (answer.isAnswered && !endpoint.isConnected) {
@@ -743,6 +764,8 @@
       const IDLE_LATENCY_MS = 1500;
       const LATENCY_URL = `https://cloudflare-dns.com/dns-query${DNS_QUERY}`;
 
+      const speedLatencyProgress = document.getElementById("speed-latency-progress");
+
       async function download(size, signal) {
         const response = await fetch(`https://speed.cloudflare.com/__down?bytes=${size}`, { cache: "no-store", signal });
         if (!response.ok) {
@@ -771,10 +794,12 @@
         let hasResult = false;
         for (const size of sizes) {
           const signal = AbortSignal.any([stopSignal, AbortSignal.timeout(SPEED_TIMEOUT_MS)]);
+          const stopProgress = showElapsed(addElement(element, "span"));
           const start = performance.now();
           try {
             await transfer(size, signal);
           } catch (error) {
+            stopProgress();
             if (!hasResult) {
               element.textContent = "no result";
             }
@@ -787,6 +812,7 @@
             return;
           }
           const milliseconds = performance.now() - start;
+          stopProgress();
 
           const megabits = size * 8 / 1_000_000;
           const speed = megabits / (milliseconds / 1000);
@@ -809,7 +835,7 @@
 
         async function measureRepeatedly() {
           while (!isDone && !signal.aborted) {
-            const answer = await request(LATENCY_URL, { stopSignal: signal });
+            const answer = await request(LATENCY_URL, { stopSignal: signal, progress: speedLatencyProgress });
             if (isDone) {
               return;
             }
@@ -859,8 +885,8 @@
           // Connect to both servers first, so that isn't part of the time.
           await Promise.all([
             download(0, AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)])),
-            request(LATENCY_URL, { stopSignal: signal }),
-          ]);
+            request(LATENCY_URL, { stopSignal: signal, progress: speedLatencyProgress }),
+          ]).finally(showElapsed(speedLatencyProgress));
 
           const idle = await measureLatencyDuring(wait(IDLE_LATENCY_MS, signal), signal);
           latencyResult.textContent = `${idle} idle`;
