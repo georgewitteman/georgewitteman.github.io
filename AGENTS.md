@@ -215,3 +215,7 @@ Keep it short and easy to scan:
   ask for the page's privacy note.
 - `network/`: the speed tests only run from their buttons, since they use
   a lot of data.
+- `network/`: requests have no timeout, on purpose, so a very slow connection
+  shows how slow it is. Past 5 seconds the page says it's probably down or too
+  slow and gives its verdict without them, but keeps waiting. Anything that
+  waits on a request has to show that it's waiting and be stoppable.

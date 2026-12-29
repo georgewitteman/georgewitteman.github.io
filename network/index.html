@@ -186,7 +186,9 @@
     </p>
 
     <script>
-      const TIMEOUT_MS = 5000;
+      // Requests are never given up on, so a very slow connection shows how
+      // slow it is. After this long, the page says so while it keeps waiting.
+      const SLOW_MS = 5000;
 
       // A DNS-over-HTTPS (RFC 8484) question for example.com's A record.
       const DNS_QUERY = "?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE";
@@ -205,12 +207,13 @@
 
       // Counts up in the element until the returned function is called, which
       // empties it. Starts after a moment, so quick answers don't make it flicker.
-      function showElapsed(element) {
+      // The slow note is added once it has taken a long time.
+      function showElapsed(element, slowNote = "") {
         const start = performance.now();
         const timer = setInterval(() => {
           const milliseconds = performance.now() - start;
           if (milliseconds >= 500) {
-            element.textContent = ` waiting ${(milliseconds / 1000).toFixed(1)} s`;
+            element.textContent = ` waiting ${(milliseconds / 1000).toFixed(1)} s${milliseconds >= SLOW_MS ? slowNote : ""}`;
           }
         }, 100);
         return () => {
@@ -219,34 +222,36 @@
         };
       }
 
-      // Returns { isAnswered, milliseconds, text, problem, isTimeout }. With
+      // Returns { isAnswered, milliseconds, text, problem, isSlow }. With
       // canRead false, any answer counts but its text is empty: browsers don't
       // let a page read most other sites, only see that they answered. The time
-      // so far is shown in the progress element.
-      async function request(url, { method = "GET", canRead = false, stopSignal = null, progress }) {
-        const timeout = AbortSignal.timeout(TIMEOUT_MS);
-        const signal = stopSignal === null ? timeout : AbortSignal.any([timeout, stopSignal]);
-        const stopProgress = showElapsed(progress);
+      // so far is shown in the progress element. It waits until the browser
+      // itself gives up, which can take minutes, or the signal stops it.
+      async function request(url, { method = "GET", canRead = false, stopSignal, progress }) {
+        const stopProgress = showElapsed(progress, ", probably down or too slow");
         const start = performance.now();
         try {
           const response = await fetch(url, {
             method,
             mode: canRead ? "cors" : "no-cors",
             cache: "no-store",
-            signal,
+            signal: stopSignal,
           });
           const milliseconds = performance.now() - start;
           if (canRead && !response.ok) {
-            return { isAnswered: false, problem: `HTTP error ${response.status}`, isTimeout: false };
+            return { isAnswered: false, problem: `HTTP error ${response.status}`, isSlow: false };
           }
           const text = canRead ? await response.text() : "";
           return { isAnswered: true, milliseconds, text };
-        } catch {
-          // Browsers don't say why, but how long it took is a hint.
-          const problem = timeout.aborted
-            ? `timed out after ${TIMEOUT_MS / 1000} seconds`
-            : `failed after ${Math.round(performance.now() - start)} ms`;
-          return { isAnswered: false, problem, isTimeout: timeout.aborted };
+        } catch (error) {
+          // Browsers say little about why, and some only "Failed to fetch",
+          // so how long it took is a hint too.
+          const milliseconds = performance.now() - start;
+          return {
+            isAnswered: false,
+            problem: `failed after ${Math.round(milliseconds)} ms: ${error.message}`,
+            isSlow: milliseconds >= SLOW_MS,
+          };
         } finally {
           stopProgress();
         }
@@ -267,7 +272,8 @@
         thisSite: { label: "This site", url: location.pathname, method: "HEAD" },
       };
 
-      // Takes each check's answer by its name in CHECKS.
+      // Takes each check's answer by its name in CHECKS, or { isAnswered: false,
+      // isSlow: true } for one that's still waiting after a long time.
       // Returns { text, className, maySignIn }.
       function describeConnection(answers) {
         const hasIpv4 = answers.cloudflareIpv4.isAnswered || answers.quad9Ipv4.isAnswered || answers.myIpv4.isAnswered;
@@ -281,10 +287,10 @@
           // Without IPv6, those checks fail quickly on any network. This site
           // is left out too, since it can be running on this device.
           const { thisSite, cloudflareIpv6, myIpv6, ...others } = answers;
-          const allTimedOut = Object.values(others).every((answer) => answer.isTimeout);
+          const allSlow = Object.values(others).every((answer) => answer.isSlow);
           return {
-            text: "Connected to a network, but nothing on the internet answers. " + (allTimedOut
-              ? "Everything timed out, so the connection is probably down or very weak."
+            text: "Connected to a network, but nothing on the internet answers. " + (allSlow
+              ? "Nothing failed quickly, so the connection is probably down or very weak."
               : "Some checks failed quickly, so the network may be blocking them until you sign in."),
             className: "problem",
             maySignIn: true,
@@ -367,13 +373,14 @@
         }
       }
 
-      let latestCheck = 0;
+      let checksStopper = new AbortController();
 
       async function runChecks() {
         // The connection can change during a check, which starts another.
-        // Only the newest one is shown.
-        latestCheck += 1;
-        const thisCheck = latestCheck;
+        // That stops the older one, so only the newest is shown.
+        checksStopper.abort();
+        checksStopper = new AbortController();
+        const { signal } = checksStopper;
         const verdict = document.getElementById("verdict");
         verdict.textContent = "Checking...";
         verdict.className = "";
@@ -396,19 +403,44 @@
         list.textContent = "";
         addElement(list, "li", `Browser (navigator.onLine): ${navigator.onLine ? "online" : "offline"}`);
 
-        // Each result is shown as it arrives.
         const answers = {};
+        let waitingCount = Object.keys(CHECKS).length;
+        let isSlow = false;
+
+        // Early on, a check without an answer says nothing yet. Once it's
+        // slow, the verdict is given without it, and again as each arrives.
+        function showVerdict() {
+          if (waitingCount > 0 && !isSlow) {
+            return;
+          }
+          const { text, className, maySignIn = false } = describeConnection(answers);
+          const waiting = waitingCount === 0
+            ? ""
+            : ` Still waiting for ${waitingCount} ${waitingCount === 1 ? "check" : "checks"}.`;
+          verdict.textContent = text + waiting;
+          verdict.className = className;
+          signIn.hidden = !maySignIn;
+        }
+
+        const slowTimer = setTimeout(() => {
+          isSlow = true;
+          showVerdict();
+        }, SLOW_MS);
+
+        // Each result is shown as it arrives.
         await Promise.all(Object.entries(CHECKS).map(async ([name, check]) => {
+          answers[name] = { isAnswered: false, isSlow: true };
           const item = addElement(list, "li", `${check.label}: `);
           const result = addElement(item, "span", "checking...");
           item.append(" ");
           addElement(item, "code", new URL(check.url, location.href).host, "muted");
 
-          const answer = await request(check.url, { ...check, progress: result });
-          if (thisCheck !== latestCheck) {
+          const answer = await request(check.url, { ...check, stopSignal: signal, progress: result });
+          if (signal.aborted) {
             return;
           }
           answers[name] = answer;
+          waitingCount -= 1;
           result.textContent = answer.isAnswered ? `${Math.round(answer.milliseconds)} ms` : answer.problem;
 
           if (name === "myIpv4") {
@@ -425,16 +457,10 @@
           if (answer.isAnswered && ["cloudflare", "google", "myIpv4", "myIpv6"].includes(name)) {
             verdict.textContent = "The internet works. Checking the rest...";
           }
+          showVerdict();
         }));
+        clearTimeout(slowTimer);
         stopProgress();
-        if (thisCheck !== latestCheck) {
-          return;
-        }
-
-        const { text, className, maySignIn = false } = describeConnection(answers);
-        verdict.textContent = text;
-        verdict.className = className;
-        signIn.hidden = !maySignIn;
       }
 
       document.getElementById("check-again").addEventListener("click", runChecks);
@@ -502,6 +528,8 @@
           graph: addElement(item, "span", "", "graph"),
           progress: addElement(item, "span"),
           isConnected: false,
+          // The measurement that's still going, or null.
+          measuring: null,
           // Milliseconds, or null for no answer.
           results: [],
         });
@@ -607,17 +635,49 @@
       }
 
       // Phones pause a page that isn't showing, which can break requests that
-      // were waiting. That's not the network's fault, so the round it happens
-      // in isn't counted.
-      let wasPaused = false;
+      // were waiting. That's not the network's fault, so a round or request
+      // isn't counted if this goes up during it.
+      let pauseCount = 0;
       document.addEventListener("visibilitychange", () => {
-        wasPaused = true;
+        pauseCount += 1;
       });
+
+      // Computers that sleep don't always say that the page was paused, but
+      // the clock jumps ahead between two calls of this. A page that isn't
+      // showing can be slowed to a call a minute, which isn't a pause.
+      let previousTick;
+      function noticeSleep() {
+        const now = Temporal.Now.instant();
+        if (previousTick.until(now).total("seconds") > 90) {
+          pauseCount += 1;
+        }
+        previousTick = now;
+      }
 
       const testLatencyButton = document.getElementById("test-latency");
       const watchButton = document.getElementById("watch");
       const stopLatencyButton = document.getElementById("stop-latency");
       let latencyStopper = new AbortController();
+
+      // Returns the answer, and adds it to the endpoint's results.
+      async function measure(endpoint, signal) {
+        const pausesBefore = pauseCount;
+        const options = { method: endpoint.method, stopSignal: signal, progress: endpoint.progress };
+        let answer = await request(endpoint.url, options);
+        // The first answer includes connecting, so measure again.
+        if (answer.isAnswered && !endpoint.isConnected) {
+          answer = await request(endpoint.url, options);
+        }
+        endpoint.isConnected = answer.isAnswered;
+        endpoint.measuring = null;
+
+        noticeSleep();
+        if (pauseCount === pausesBefore && !signal.aborted) {
+          endpoint.results.push(answer.isAnswered ? answer.milliseconds : null);
+          showLatency(endpoint);
+        }
+        return answer;
+      }
 
       // Logs when the set of endpoints that don't answer changes.
       async function runLatency(rounds, gap) {
@@ -643,32 +703,23 @@
 
         let previousFailed = [];
         let previousEnd = Temporal.Now.instant();
-        wasPaused = false;
+        let pausesBefore = pauseCount;
+        previousTick = Temporal.Now.instant();
+        const sleepTimer = setInterval(noticeSleep, 1000);
         const nextCheck = document.getElementById("next-check");
         for (let i = 0; i < rounds; i += 1) {
           nextCheck.textContent = "Checking...";
           const selected = endpoints.filter((endpoint) => endpoint.checkbox.checked);
           const start = Temporal.Now.instant();
 
-          // Each result is shown as it arrives.
+          // A round moves on without the slow ones, so one that hangs doesn't
+          // hold up the rest. They keep waiting, show their time when it
+          // comes, and aren't asked again until then.
+          const slow = wait(SLOW_MS, signal);
+          const stillWaiting = { isAnswered: false, problem: `still waiting after ${SLOW_MS / 1000} seconds` };
           const answers = await Promise.all(selected.map(async (endpoint) => {
-            const options = { method: endpoint.method, stopSignal: signal, progress: endpoint.progress };
-            let answer = await request(endpoint.url, options);
-            // The first answer includes connecting, so measure again.
-            if (answer.isAnswered && !endpoint.isConnected) {
-              answer = await request(endpoint.url, options);
-            }
-            endpoint.isConnected = answer.isAnswered;
-
-            // Computers that sleep don't always say that the page was paused.
-            if (start.until(Temporal.Now.instant()).total("milliseconds") > TIMEOUT_MS * 3) {
-              wasPaused = true;
-            }
-            if (!wasPaused && !signal.aborted) {
-              endpoint.results.push(answer.isAnswered ? answer.milliseconds : null);
-              showLatency(endpoint);
-            }
-            return answer;
+            endpoint.measuring ??= measure(endpoint, signal);
+            return await Promise.race([endpoint.measuring, slow]) ?? stillWaiting;
           }));
           if (signal.aborted) {
             break;
@@ -677,20 +728,19 @@
           const end = Temporal.Now.instant();
           const elapsedSeconds = previousEnd.until(end).total("seconds");
           previousEnd = end;
-          // Browsers can slow a page that isn't showing to a round a minute.
-          const wasSkipped = wasPaused || elapsedSeconds > 90;
-          if (wasSkipped && elapsedSeconds > 30) {
+          const wasPaused = pauseCount !== pausesBefore;
+          if (wasPaused && elapsedSeconds > 30) {
             addLog(`Nothing was checked for ${Math.round(elapsedSeconds)} seconds, because the page was paused`);
           }
 
-          if (wasSkipped || selected.length === 0) {
+          if (wasPaused || selected.length === 0) {
             // There's no telling what happened in between.
             dropoutStart = null;
           } else {
             stability.seconds += elapsedSeconds;
             stability.rounds += 1;
-            // A dropout is when nothing answers. If only some don't, it's
-            // probably them and not the connection.
+            // A dropout is when nothing answers in time. If only some don't,
+            // it's probably them and not the connection.
             const isDropout = answers.every((answer) => !answer.isAnswered);
             if (isDropout && dropoutStart === null) {
               dropoutStart = start;
@@ -713,12 +763,13 @@
             const failed = selected.filter((endpoint, index) => !answers[index].isAnswered);
             const names = failed.map((endpoint) => endpoint.name).join(", ");
             if (names !== previousFailed.map((endpoint) => endpoint.name).join(", ")) {
-              addLog(names === "" ? "Everything answers again" : `No answer from ${names}`);
+              const problems = failed.map((endpoint) => `${endpoint.name} (${answers[selected.indexOf(endpoint)].problem})`);
+              addLog(names === "" ? "Everything answers again" : `No answer from ${problems.join(", ")}`);
             }
             previousFailed = failed;
           }
 
-          wasPaused = false;
+          pausesBefore = pauseCount;
           // A shorter wait would only flicker.
           const stopCountdown = gap >= 1000 ? showCountdown(nextCheck, gap) : () => {};
           await wait(gap, signal);
@@ -728,6 +779,7 @@
           }
         }
 
+        clearInterval(sleepTimer);
         nextCheck.textContent = "";
         addLog(signal.aborted ? "Stopped" : "Done");
         testLatencyButton.disabled = false;
@@ -789,7 +841,6 @@
       const SMALL_DOWNLOAD_SIZES = [100_000, 1_000_000];
       const SMALL_UPLOAD_SIZES = [100_000, 500_000];
       const LONG_ENOUGH_MS = 1000;
-      const SPEED_TIMEOUT_MS = 30000;
       const IDLE_LATENCY_MS = 1500;
       const LATENCY_URL = `https://cloudflare-dns.com/dns-query${DNS_QUERY}`;
 
@@ -822,11 +873,10 @@
         element.textContent = "testing...";
         let hasResult = false;
         for (const size of sizes) {
-          const signal = AbortSignal.any([stopSignal, AbortSignal.timeout(SPEED_TIMEOUT_MS)]);
           const stopProgress = showElapsed(addElement(element, "span"));
           const start = performance.now();
           try {
-            await transfer(size, signal);
+            await transfer(size, stopSignal);
           } catch (error) {
             stopProgress();
             if (!hasResult) {
@@ -847,8 +897,9 @@
           const speed = megabits / (milliseconds / 1000);
           element.textContent = `${speed.toFixed(1)} Mbps (${size / 1_000_000} MB in ${(milliseconds / 1000).toFixed(2)} seconds)`;
           hasResult = true;
-          // A short stall can make a tiny transfer look slow.
-          if (milliseconds >= LONG_ENOUGH_MS && size >= 1_000_000) {
+          // A short stall can make a tiny transfer look slow, but not this
+          // slow, and the next size would take far longer.
+          if (milliseconds >= LONG_ENOUGH_MS && size >= 1_000_000 || milliseconds >= SLOW_MS) {
             return;
           }
         }
@@ -861,11 +912,15 @@
         const times = [];
         let failures = 0;
         let isDone = false;
+        // Stops a request that's still waiting when the work is done, unless
+        // it's the first, so a slow connection still gets a result.
+        const doneStopper = new AbortController();
+        const stopSignal = AbortSignal.any([signal, doneStopper.signal]);
 
         async function measureRepeatedly() {
           while (!isDone && !signal.aborted) {
-            const answer = await request(LATENCY_URL, { stopSignal: signal, progress: speedLatencyProgress });
-            if (isDone) {
+            const answer = await request(LATENCY_URL, { stopSignal, progress: speedLatencyProgress });
+            if (isDone && times.length + failures > 0) {
               return;
             }
             if (answer.isAnswered) {
@@ -877,11 +932,15 @@
           }
         }
 
-        measureRepeatedly();
+        const measuring = measureRepeatedly();
         try {
           await work;
         } finally {
           isDone = true;
+          if (times.length + failures > 0) {
+            doneStopper.abort();
+          }
+          await measuring;
         }
         if (times.length === 0) {
           return failures === 0 ? "not measured" : "no answer";
@@ -913,7 +972,7 @@
         try {
           // Connect to both servers first, so that isn't part of the time.
           await Promise.all([
-            download(0, AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)])),
+            download(0, signal),
             request(LATENCY_URL, { stopSignal: signal, progress: speedLatencyProgress }),
           ]).finally(showElapsed(speedLatencyProgress));
 
