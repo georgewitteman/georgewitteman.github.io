@@ -211,6 +211,14 @@
           replaceCounts(button.dataset.example.split(","));
         });
       }
+
+      // Safari can empty the form when Back returns to this page, because it
+      // shows the old page again instead of loading it. Load it properly.
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) {
+          location.reload();
+        }
+      });
     </script>
   </body>
 </html>
