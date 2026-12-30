@@ -1394,9 +1394,7 @@
       // server adds a history entry, so Back returns to the previous one,
       // like a search page. The first lookup from an empty page replaces it
       // instead, so Back never lands on an empty form.
-      function updateAddress(name, serverText) {
-        const server = parseServer(serverText);
-        const newServer = server === null ? serverText.trim() : server.href;
+      function updateAddress(name, newServer) {
         // Compare the values, since an address typed by hand can write the same
         // ones differently.
         if (name === nameFromAddress() && newServer === serverFromAddress()) {
@@ -1404,11 +1402,7 @@
         }
 
         const url = new URL(location.href);
-        if (name === "") {
-          url.searchParams.delete("q");
-        } else {
-          url.searchParams.set("q", name);
-        }
+        url.searchParams.set("q", name);
         if (newServer === DEFAULT_SERVER) {
           url.searchParams.delete("server");
         } else {
@@ -1428,7 +1422,12 @@
         // Only the name goes in the address. A pasted link can have private
         // parts, and the address reaches the server and browser history.
         const query = toQuery(nameInput.value);
-        updateAddress(query === null ? "" : query.ip ?? query.name, serverInput.value);
+        const server = parseServer(serverInput.value);
+        // Input that can't be looked up leaves the address alone, so it adds
+        // no history entry.
+        if (query !== null && server !== null) {
+          updateAddress(query.ip ?? query.name, server.href);
+        }
         lookUp(nameInput.value, serverInput.value);
       }
 
