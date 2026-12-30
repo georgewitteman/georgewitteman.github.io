@@ -1154,10 +1154,13 @@
       }
 
       function renderSection(recordType, outcome, queryName) {
-        const recordCount = isAnswer(outcome) ? outcome.records.length : 0;
-
         const section = addElement(results, "section");
-        const heading = recordCount === 1 ? "1 record" : recordCount + " records";
+        // A failed lookup isn't "0 records", which would mean there are none.
+        let heading = "lookup failed";
+        if (isAnswer(outcome)) {
+          const recordCount = outcome.records.length;
+          heading = recordCount === 1 ? "1 record" : recordCount + " records";
+        }
         addElement(section, "h2", recordType.name + " (" + heading + ")");
         addElement(section, "p", recordType.description, "muted");
 
