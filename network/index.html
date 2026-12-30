@@ -88,7 +88,10 @@
       (it just says "Success" if there isn't one)
     </p>
     <ul id="checks"></ul>
-    <p><button id="check-again" type="button">Check again</button></p>
+    <p>
+      <button id="check-again" type="button">Check again</button>
+      <button id="stop-checks" type="button" disabled>Stop</button>
+    </p>
 
     <h2>Connection</h2>
     <ul>
@@ -222,7 +225,7 @@
         };
       }
 
-      // Returns { isAnswered, milliseconds, text, problem, isSlow }. With
+      // Returns { isAnswered, milliseconds, text, problem, isSlow, isStopped }. With
       // canRead false, any answer counts but its text is empty: browsers don't
       // let a page read most other sites, only see that they answered. The time
       // so far is shown in the progress element. It waits until the browser
@@ -252,6 +255,7 @@
               isAnswered: false,
               problem: `stopped waiting after ${(milliseconds / 1000).toFixed(1)} s`,
               isSlow: milliseconds >= SLOW_MS,
+              isStopped: true,
             };
           }
           return {
@@ -342,7 +346,7 @@
         const address = answer.isAnswered ? answer.text.trim() : "";
         // Only an address's characters, in case something else answered.
         if (!/^[0-9a-f.:]+$/i.test(address)) {
-          item.textContent = "not found";
+          item.textContent = answer.isStopped ? answer.problem : "not found";
           return;
         }
 
@@ -380,6 +384,7 @@
         }
       }
 
+      const stopChecksButton = document.getElementById("stop-checks");
       let checksStopper = new AbortController();
 
       async function runChecks() {
@@ -388,6 +393,7 @@
         checksStopper.abort();
         checksStopper = new AbortController();
         const { signal } = checksStopper;
+        stopChecksButton.disabled = false;
         const verdict = document.getElementById("verdict");
         verdict.textContent = "Checking...";
         verdict.className = "";
@@ -413,6 +419,7 @@
         const answers = {};
         let waitingCount = Object.keys(CHECKS).length;
         let isSlow = false;
+        let internetWorks = false;
 
         // Early on, a check without an answer says nothing yet. Once it's
         // slow, the verdict is given without it, and again as each arrives.
@@ -423,7 +430,7 @@
           const { text, className, maySignIn = false } = describeConnection(answers);
           const waiting = waitingCount === 0
             ? ""
-            : ` Still waiting for ${waitingCount} ${waitingCount === 1 ? "check" : "checks"}.`;
+            : ` ${signal.aborted ? "Stopped" : "Still"} waiting for ${waitingCount} ${waitingCount === 1 ? "check" : "checks"}.`;
           verdict.textContent = text + waiting;
           verdict.className = className;
           signIn.hidden = !maySignIn;
@@ -443,11 +450,10 @@
           addElement(item, "code", new URL(check.url, location.href).host, "muted");
 
           const answer = await request(check.url, { ...check, stopSignal: signal, progress: result });
-          if (signal.aborted) {
+          // A newer check has taken over the page.
+          if (checksStopper.signal !== signal) {
             return;
           }
-          answers[name] = answer;
-          waitingCount -= 1;
           result.textContent = answer.isAnswered ? `${Math.round(answer.milliseconds)} ms` : answer.problem;
 
           if (name === "myIpv4") {
@@ -459,18 +465,38 @@
           if (name === "cloudflare") {
             showTrace(answer);
           }
+          // It might have answered later, so it doesn't count as failed.
+          if (answer.isStopped) {
+            return;
+          }
+
+          answers[name] = answer;
+          waitingCount -= 1;
           // Checks with no answer take a while, so don't wait for them to
           // say that the connection works.
           if (answer.isAnswered && ["cloudflare", "google", "myIpv4", "myIpv6"].includes(name)) {
+            internetWorks = true;
             verdict.textContent = "The internet works. Checking the rest...";
           }
           showVerdict();
         }));
         clearTimeout(slowTimer);
         stopProgress();
+        if (checksStopper.signal !== signal) {
+          return;
+        }
+
+        stopChecksButton.disabled = true;
+        if (waitingCount > 0 && !isSlow) {
+          verdict.textContent = internetWorks
+            ? "The internet works. Stopped before the rest answered."
+            : "Stopped before the checks finished.";
+        }
+        showVerdict();
       }
 
       document.getElementById("check-again").addEventListener("click", runChecks);
+      stopChecksButton.addEventListener("click", () => checksStopper.abort());
       window.addEventListener("online", runChecks);
       window.addEventListener("offline", runChecks);
       runChecks();
