@@ -138,6 +138,7 @@
           </select>
         </label>
         <output class="result"></output>
+        <p class="too-long warning" role="status" hidden></p>
         <p><button class="remove" type="button">Remove step</button></p>
       </fieldset>
     </template>
@@ -236,16 +237,24 @@
           step.querySelector(".remove").hidden = steps.length === 1;
 
           const result = step.querySelector(".result");
+          const tooLong = step.querySelector(".too-long");
           const digits = timeDigits(step.querySelector(".time").value);
           const boxSeconds = digitsToSeconds(digits);
           if (boxSeconds === 0) {
             result.textContent = "";
+            tooLong.hidden = true;
             return;
           }
 
           const boxLevel = Number(step.querySelector(".power").value);
           const setting = convert(boxWatts, boxLevel, boxSeconds, myWatts);
           result.textContent = "Power " + setting.level + " for " + formatSeconds(setting.seconds);
+
+          // The longest time a keypad takes is 99:99.
+          tooLong.textContent = setting.seconds > digitsToSeconds("9999")
+            ? "That's longer than a microwave keypad takes (99:99)."
+            : "";
+          tooLong.hidden = tooLong.textContent === "";
         });
       }
 
