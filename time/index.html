@@ -83,6 +83,7 @@
         <li><a href="?t=2030-03-17T12:46-05:00">With a UTC offset</a></li>
         <li><a href="?t=2030-03-17T12:46%5BAmerica/Chicago%5D">With a time zone</a></li>
         <li><a href="?t=2030-03-10T02:30%5BAmerica/New_York%5D">A time skipped by a clock change</a></li>
+        <li><a href="?t=2030-11-03T01:30%5BAmerica/New_York%5D">A time repeated by a clock change</a></li>
         <li><a href="?t=1900000000&amp;zone=Asia/Tokyo">Also in Tokyo</a></li>
         <li><a href="?t=8640000000000000000000">The latest time possible</a></li>
         <li><a href="?t=-271821-04-20T00:00Z">The earliest time possible</a></li>
@@ -129,8 +130,31 @@
         };
       }
 
-      // Returns { instant, readAs }. Throws a RangeError if the text isn't a
-      // time. Each kind of Temporal value accepts a different kind of text.
+      // Returns { instant, readAs, warning } for a time on a zone's clock.
+      // toZonedTime reads it, treating a time that a clock change skips or
+      // repeats in the way it's told to.
+      function readClockTime(toZonedTime, readAs) {
+        // "compatible" is Temporal's usual choice: the first of a repeated
+        // time, and a skipped time moved later by the size of the skip.
+        const time = toZonedTime("compatible");
+        // These two only differ for a time that a clock change skips or repeats.
+        const earlierTime = toZonedTime("earlier");
+        const laterTime = toZonedTime("later");
+
+        let warning = "";
+        if (!earlierTime.equals(laterTime)) {
+          // A repeated time reads the same both times. A skipped one can't.
+          const isRepeated = earlierTime.toPlainDateTime().equals(laterTime.toPlainDateTime());
+          warning = isRepeated
+            ? `That time happens twice in ${time.timeZoneId}, because clocks move back. This is the first one.`
+            : `That time doesn't exist in ${time.timeZoneId}, because clocks move forward past it. The time shown is later by the amount they move.`;
+        }
+        return { instant: time.toInstant(), readAs, warning };
+      }
+
+      // Returns { instant, readAs }, plus a warning for some times. Throws a
+      // RangeError if the text isn't a time. Each kind of Temporal value accepts
+      // a different kind of text.
       function parseTime(text) {
         if (text.toLowerCase() === "now") {
           return { instant: Temporal.Now.instant(), readAs: "the time this page loaded" };
@@ -144,8 +168,11 @@
         // Named zone, like 2030-03-17T12:46[America/Chicago]. The other kinds
         // would ignore the brackets, even around a zone that doesn't exist.
         if (text.includes("[")) {
-          const zonedTime = Temporal.ZonedDateTime.from(text);
-          return { instant: zonedTime.toInstant(), readAs: `ISO date in ${zonedTime.timeZoneId}` };
+          const { timeZoneId } = Temporal.ZonedDateTime.from(text);
+          return readClockTime(
+            (disambiguation) => Temporal.ZonedDateTime.from(text, { disambiguation }),
+            `ISO date in ${timeZoneId}`,
+          );
         }
 
         // UTC offset, like 2030-03-17T12:46-05:00, or Z for UTC. The kind below
@@ -155,8 +182,11 @@
         }
 
         // No zone, like 2030-03-17T12:46 or 2030-03-17.
-        const localTime = Temporal.PlainDateTime.from(text).toZonedDateTime(localZone);
-        return { instant: localTime.toInstant(), readAs: "ISO date in your time zone, since it doesn't name one" };
+        const localTime = Temporal.PlainDateTime.from(text);
+        return readClockTime(
+          (disambiguation) => localTime.toZonedDateTime(localZone, { disambiguation }),
+          "ISO date in your time zone, since it doesn't name one",
+        );
       }
 
       // Describes the gap between two times, like "2 days, 3 hours ago".
@@ -225,7 +255,7 @@
         });
       }
 
-      function showTime({ instant, readAs }, extraZone) {
+      function showTime({ instant, readAs, warning }, extraZone) {
         const list = addElement(results, "dl");
 
         addRow(list, `Your time (${localZone})`, formatInZone(instant, localZone));
@@ -244,6 +274,9 @@
         addRow(list, "Unix seconds", Math.floor(instant.epochMilliseconds / 1000).toString());
         addRow(list, "Unix milliseconds", instant.epochMilliseconds.toString());
         addRow(list, "Read as", readAs);
+        if (warning) {
+          addElement(results, "p", warning, "warning");
+        }
       }
 
       // Describes a time zone in the visitor's language, like "New York, Eastern
