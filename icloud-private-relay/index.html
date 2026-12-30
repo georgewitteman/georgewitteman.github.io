@@ -281,22 +281,29 @@
       }
 
       async function fetchLines() {
-        let response = null;
+        let text = null;
         try {
-          response = await fetch("ranges.csv");
+          const response = await fetch("ranges.csv");
+          if (response.ok) {
+            // Fails too, if the download is cut off partway.
+            text = (await response.text()).trim();
+          }
         } catch {
           // Left as null, which is reported below.
         }
-        if (response === null || !response.ok) {
+        if (text === null) {
           throw new Error("Could not load ranges.csv");
         }
-
-        const text = (await response.text()).trim();
         if (text === "") {
           throw new Error('ranges.csv is empty. Run the "Update ranges" workflow first.');
         }
 
         const lines = text.split("\n");
+        // Something else, like an error page, would otherwise make every
+        // address look like it isn't in the list.
+        if (!lines.some((line) => parseRangeLine(line) !== null)) {
+          throw new Error("Could not load ranges.csv: it has no IP ranges");
+        }
         const rangeCount = lines.filter((line) => line.trim() !== "").length;
         const meta = document.getElementById("meta");
         meta.textContent = `Checked against ${rangeCount.toLocaleString()} ranges from Apple.`;
