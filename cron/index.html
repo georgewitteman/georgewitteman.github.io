@@ -278,8 +278,11 @@
         const runList = addElement(results, "ol");
         for (const run of runs) {
           const item = addElement(runList, "li", formatRun(run));
-          if (run.timeZoneId !== localZone) {
-            addElement(item, "div", `${formatRun(run.withTimeZone(localZone))} your time`, "muted");
+          // equals() knows when two names are the same zone, like Asia/Kolkata
+          // and Asia/Calcutta.
+          const localRun = run.withTimeZone(localZone);
+          if (!run.equals(localRun)) {
+            addElement(item, "div", `${formatRun(localRun)} your time`, "muted");
           }
         }
         if (runs.length < RUN_COUNT) {
