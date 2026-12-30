@@ -109,6 +109,7 @@
     </section>
 
     <p id="meta" class="muted"></p>
+    <p id="stale" class="warning" role="status"></p>
 
     <script>
       const BITS = { 4: 32, 6: 128 };
@@ -339,10 +340,7 @@
         // The file's date is in UTC.
         const age = updated.until(Temporal.Now.plainDateISO("UTC"));
         if (age.days > STALE_AFTER_DAYS) {
-          const warning = document.createElement("p");
-          warning.className = "warning";
-          warning.textContent = "Automatic updates may have stopped, so results may be out of date.";
-          meta.after(warning);
+          document.getElementById("stale").textContent = "Automatic updates may have stopped, so results may be out of date.";
         }
       }
 
