@@ -950,6 +950,10 @@
         const measuring = measureRepeatedly();
         try {
           await work;
+        } catch (error) {
+          // The whole test ends here, so not even the first is worth waiting for.
+          doneStopper.abort();
+          throw error;
         } finally {
           isDone = true;
           if (times.length + failures > 0) {
@@ -985,11 +989,12 @@
         latencyResult.textContent = "testing...";
 
         try {
-          // Connect to both servers first, so that isn't part of the time.
+          // Connect to both servers first, so that isn't part of the time. If
+          // the latency one fails, measuring it below will say so.
           await Promise.all([
             download(0, signal),
-            request(LATENCY_URL, { stopSignal: signal, progress: speedLatencyProgress }),
-          ]).finally(showElapsed(speedLatencyProgress));
+            fetch(LATENCY_URL, { mode: "no-cors", cache: "no-store", signal }).catch(() => {}),
+          ]).finally(showElapsed(speedLatencyProgress, ", probably down or too slow"));
 
           const idle = await measureLatencyDuring(wait(IDLE_LATENCY_MS, signal), signal);
           latencyResult.textContent = `${idle} idle`;
@@ -1003,6 +1008,8 @@
             latencyResult.textContent = "no result";
           }
         }
+        // When one part fails, others can still be waiting.
+        speedStopper.abort();
         testSpeedButton.disabled = false;
         testSpeedSmallButton.disabled = false;
         stopSpeedButton.disabled = true;
