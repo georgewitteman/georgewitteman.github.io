@@ -200,6 +200,9 @@
       chooseZone(zoneSelect, zone);
 
       if (timeText !== "") {
+        // The time and zone in the title tell history entries apart.
+        document.title = `${timeText} ${zone} \u2013 Time zone link`;
+
         // The field empties itself if it's given anything but a plain date and
         // time, so what's shown always matches the form.
         showTime(document.getElementById("time").value, zone);
