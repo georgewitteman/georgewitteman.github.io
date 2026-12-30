@@ -262,6 +262,14 @@
         const step = stepTemplate.content.firstElementChild.cloneNode(true);
         const timeInput = step.querySelector(".time");
 
+        // A deleted colon comes straight back, so Forward Delete in front of it
+        // skips over it to delete the next digit.
+        timeInput.addEventListener("keydown", (event) => {
+          const { value, selectionStart, selectionEnd } = timeInput;
+          if (event.key === "Delete" && selectionStart === selectionEnd && value[selectionStart] === ":") {
+            timeInput.setSelectionRange(selectionStart + 1, selectionStart + 1);
+          }
+        });
         timeInput.addEventListener("input", () => {
           // Changing the text moves the cursor to the end, so put it back with
           // the same digits after it. It goes in front of the colon, because
