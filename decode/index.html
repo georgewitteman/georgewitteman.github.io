@@ -88,6 +88,7 @@
         <button type="button" data-example="eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyL.">Invalid: cut-off JWT</button>
         <button type="button" data-example="100%25 of 50%">Invalid: broken URL encoding</button>
         <button type="button" data-example="Hello, world!">Invalid: plain text</button>
+        <button type="button" data-example="that is it">Invalid: words with spaces</button>
       </p>
     </details>
     <p id="message" class="problem" role="status"></p>
@@ -323,6 +324,14 @@
       }
 
       function showBase64(text, foundSomethingElse) {
+        // atob skips spaces, so words like "that is it" would be read as
+        // Base64. Wrapped Base64 only has line breaks and indentation, so
+        // only reject white space other than line breaks (\r, \n) between
+        // two other characters.
+        if (/\S[^\S\r\n]+\S/.test(text)) {
+          return false;
+        }
+
         const bytes = decodeBase64(text);
         if (bytes === null) {
           return false;
