@@ -247,6 +247,13 @@
           // Browsers say little about why, and some only "Failed to fetch",
           // so how long it took is a hint too.
           const milliseconds = performance.now() - start;
+          if (stopSignal.aborted) {
+            return {
+              isAnswered: false,
+              problem: `stopped waiting after ${(milliseconds / 1000).toFixed(1)} s`,
+              isSlow: milliseconds >= SLOW_MS,
+            };
+          }
           return {
             isAnswered: false,
             problem: `failed after ${Math.round(milliseconds)} ms: ${error.message}`,
@@ -670,6 +677,9 @@
         }
         endpoint.isConnected = answer.isAnswered;
         endpoint.measuring = null;
+        if (signal.aborted && !answer.isAnswered) {
+          endpoint.progress.textContent = ` ${answer.problem}`;
+        }
 
         noticeSleep();
         if (pauseCount === pausesBefore && !signal.aborted) {
@@ -691,6 +701,7 @@
         for (const endpoint of endpoints) {
           endpoint.isConnected = false;
           endpoint.results = [];
+          endpoint.progress.textContent = "";
           showLatency(endpoint);
         }
         const isAnyTicked = endpoints.some((endpoint) => endpoint.checkbox.checked);
@@ -782,6 +793,10 @@
         clearInterval(sleepTimer);
         nextCheck.textContent = "";
         addLog(signal.aborted ? "Stopped" : "Done");
+        // Requests that are still waiting belong to this run, so the next one
+        // starts with new ones.
+        latencyStopper.abort();
+        await Promise.all(endpoints.map((endpoint) => endpoint.measuring));
         testLatencyButton.disabled = false;
         watchButton.disabled = false;
         stopLatencyButton.disabled = true;
