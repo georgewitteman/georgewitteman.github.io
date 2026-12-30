@@ -77,6 +77,7 @@
         <button type="button" data-example="https://www.google.com/search?q=example&amp;sca_esv=abc123&amp;ei=xyz789">Google search</button>
         <button type="button" data-example="https://docs.google.com/document/d/1ExampleDocumentId/edit?usp=sharing">Google Docs</button>
         <button type="button" data-example="https://mail.google.com/mail/u/0/#inbox/hSDNjKldTpJJJhbcgWsvxrggTvgMHlDHKWNKqNsTdJ">Gmail</button>
+        <button type="button" data-example="https://mail.google.com/mail/u/1/#inbox">Gmail inbox</button>
         <button type="button" data-example="https://open.spotify.com/track/0ExampleTrackId00000000?si=abc123">Spotify</button>
         <button type="button" data-example="https://x.com/example/status/1234567890123456789?s=20&amp;t=AbCdEf">X</button>
         <button type="button" data-example="https://bit.ly/abc123">Short link</button>
@@ -315,11 +316,8 @@
       // ID can only come third.
       const GMAIL_VIEWS_WITH_ARGUMENT = ["search", "label", "category", "advanced-search"];
 
-      function cleanGmail(url) {
-        if (url.hostname !== "mail.google.com" || !url.pathname.startsWith("/mail/")) {
-          return null;
-        }
-
+      // The email ID in a Gmail link, or null if it has none.
+      function gmailEmailId(url) {
         // The fragment is "<view>/.../<ID>", so the ID is its last part.
         const fragmentParts = url.hash.slice(1).split("/");
         let minimumParts = 2;
@@ -329,8 +327,32 @@
         if (fragmentParts.length < minimumParts) {
           return null;
         }
-        const id = fragmentParts[fragmentParts.length - 1];
+        // Gmail can add "?compose=..." after the ID.
+        const id = fragmentParts[fragmentParts.length - 1].split("?")[0];
         if (!GMAIL_LONG_ID.test(id) && !GMAIL_SHORT_ID.test(id)) {
+          return null;
+        }
+        return id;
+      }
+
+      // Whether a link points to an email, in the fragment or, as popped-out
+      // and printable views do, in the query.
+      function isGmailEmailLink(url) {
+        if (url.hostname !== "mail.google.com") {
+          return false;
+        }
+        const isInQuery = ["th", "permthid", "permmsgid"].some((name) => url.searchParams.has(name));
+        return isInQuery || gmailEmailId(url) !== null;
+      }
+
+      function cleanGmail(url) {
+        if (url.hostname !== "mail.google.com" || !url.pathname.startsWith("/mail/")) {
+          return null;
+        }
+
+        const id = gmailEmailId(url);
+        // A link with more after the ID, like "?compose=...", is left alone.
+        if (id === null || !url.hash.endsWith(id)) {
           return null;
         }
 
@@ -856,7 +878,7 @@
         resultElement.textContent = cleaned.href;
         renderSummary(original, cleaned);
         shortLinkNote.hidden = !isShortLink(cleaned);
-        gmailNote.hidden = cleaned.hostname !== "mail.google.com";
+        gmailNote.hidden = !isGmailEmailLink(cleaned);
       }
 
       // Says what the Gmail rule changed, e.g. "Removed /u/0 and changed
