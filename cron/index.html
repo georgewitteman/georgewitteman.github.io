@@ -80,6 +80,7 @@
         <li><a href="?cron=0+0+13+*+5">0 0 13 * 5 (the 13th or a Friday)</a></li>
         <li><a href="?cron=0+0+29+2+*">0 0 29 2 * (only on February 29)</a></li>
         <li><a href="?cron=30+2+*+3+0&amp;zone=America/New_York">30 2 * 3 0 (one skipped by a clock change)</a></li>
+        <li><a href="?cron=30+1+*+11+0&amp;zone=America/New_York">30 1 * 11 0 (one repeated by a clock change)</a></li>
         <li><a href="?cron=0+0+31+2+*">0 0 31 2 * (never)</a></li>
         <li><a href="?cron=60+*+*+*+*">60 * * * * (invalid: minute 60)</a></li>
         <li><a href="?cron=0+30+9+*+*+1">0 30 9 * * 1 (invalid: six fields)</a></li>
@@ -240,7 +241,20 @@
       }
 
       function formatRun(time) {
-        return time.toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" });
+        // A time that a clock change repeats is two different moments.
+        const clockTime = time.toPlainDateTime();
+        const earlierTime = clockTime.toZonedDateTime(time.timeZoneId, { disambiguation: "earlier" });
+        const laterTime = clockTime.toZonedDateTime(time.timeZoneId, { disambiguation: "later" });
+        if (earlierTime.equals(laterTime)) {
+          return time.toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" });
+        }
+
+        // The zone's short name, like EDT or EST, tells the two apart. dateStyle
+        // can't be used with it, so each part is asked for.
+        return time.toLocaleString(undefined, {
+          weekday: "long", year: "numeric", month: "long", day: "numeric",
+          hour: "numeric", minute: "2-digit", timeZoneName: "short",
+        });
       }
 
       function showSchedule(schedule, startTime) {
