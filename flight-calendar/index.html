@@ -113,9 +113,11 @@
       </p>
     </div>
 
-    <p id="data-warning" class="warning" hidden>
-      The airport and airline lists didn't load, so choose each airport's time
-      zone yourself.
+    <p id="airports-warning" class="warning" hidden>
+      The airport list didn't load, so choose each airport's time zone yourself.
+    </p>
+    <p id="airlines-warning" class="warning" hidden>
+      The airline list didn't load, so there are no airline suggestions.
     </p>
 
     <datalist id="airports"></datalist>
@@ -227,42 +229,49 @@
         return response.json();
       }
 
-      async function loadData() {
-        try {
-          const [airportList, airlineNames] = await Promise.all([
-            loadJson("airports.json"),
-            loadJson("airlines.json"),
-          ]);
+      function addAirports(airportList) {
+        for (const airport of airportList) {
+          airports.set(airport.code, airport);
+        }
 
-          for (const airport of airportList) {
-            airports.set(airport.code, airport);
-          }
-
-          const airportOptions = document.getElementById("airports");
-          for (const code of SUGGESTED_AIRPORTS) {
-            const option = document.createElement("option");
-            option.value = code;
-            option.label = airportOptionText(airports.get(code));
-            airportOptions.append(option);
-          }
-
-          const airlineOptions = document.getElementById("airlines");
-          for (const [code, name] of Object.entries(airlineNames)) {
-            airlines.set(code, name);
-            const option = document.createElement("option");
-            option.value = code;
-            option.label = name;
-            airlineOptions.append(option);
-          }
-        } catch (error) {
-          console.error(error);
-          document.getElementById("data-warning").hidden = false;
+        const airportOptions = document.getElementById("airports");
+        for (const code of SUGGESTED_AIRPORTS) {
+          const option = document.createElement("option");
+          option.value = code;
+          option.label = airportOptionText(airports.get(code));
+          airportOptions.append(option);
         }
 
         // Flights added before loading finished need their airports looked up.
         for (const airportBlock of flightsContainer.querySelectorAll(".airport")) {
           updateAirport(airportBlock, false, true);
         }
+      }
+
+      function addAirlines(airlineNames) {
+        const airlineOptions = document.getElementById("airlines");
+        for (const [code, name] of Object.entries(airlineNames)) {
+          airlines.set(code, name);
+          const option = document.createElement("option");
+          option.value = code;
+          option.label = name;
+          airlineOptions.append(option);
+        }
+      }
+
+      async function loadList(url, addList, warningId) {
+        try {
+          addList(await loadJson(url));
+        } catch (error) {
+          console.error(error);
+          document.getElementById(warningId).hidden = false;
+        }
+      }
+
+      // Each list is used as soon as it arrives, even if the other never does.
+      function loadData() {
+        loadList("airports.json", addAirports, "airports-warning");
+        loadList("airlines.json", addAirlines, "airlines-warning");
       }
 
       // The dropdown label shows the name, since that's what people search
