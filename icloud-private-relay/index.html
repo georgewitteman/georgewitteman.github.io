@@ -96,13 +96,14 @@
         <p>
           <button type="button" data-example="2a02:26f7:b000:4000::1">IPv6 in the list</button>
           <button type="button" data-example="::ffff:172.224.226.1">IPv4 written as IPv6</button>
-          <button type="button" data-example="fe80::1%eth0">Local network address</button>
+          <button type="button" data-example="fe80::1%eth0">Address with a zone ID</button>
           <button type="button" data-example="192.168.1.1">Private address</button>
           <button type="button" data-example="256.1.1.1">Invalid: over 255</button>
           <button type="button" data-example="172.224.226.0/27">Invalid: a range</button>
           <button type="button" data-example="hello">Invalid: not an address</button>
         </p>
       </details>
+      <p class="warning" id="warning-manual" role="status"></p>
       <p class="result" id="result-manual" role="status"></p>
       <p id="location-manual"></p>
       <p><a id="details-manual" hidden>Details</a></p>
@@ -468,6 +469,13 @@
         const detailsLink = document.getElementById(`details-${section}`);
         let ip = parseIp(text);
         detailsLink.hidden = ip === null;
+
+        // Only a typed or linked address can have a zone ID, the only use of
+        // "%". It names a network connection on one device.
+        if (section === "manual") {
+          const hasZone = ip !== null && text.includes("%");
+          document.getElementById("warning-manual").textContent = hasZone ? "The zone ID (the part after the %) was left out." : "";
+        }
         if (ip === null) {
           showResult(section, "problem", "That is not a valid IP address.");
           return;

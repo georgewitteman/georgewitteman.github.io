@@ -99,7 +99,7 @@
         <li><a href="?ip=192.0.2.0/31">192.0.2.0/31 (range of two)</a></li>
         <li><a href="?ip=0.0.0.0/0">0.0.0.0/0 (every IPv4 address)</a></li>
         <li><a href="?ip=::1">::1 (this device)</a></li>
-        <li><a href="?ip=fe80::1%25eth0">fe80::1%eth0 (local network, on one connection)</a></li>
+        <li><a href="?ip=fe80::1%25eth0">fe80::1%eth0 (zone ID, which is left out)</a></li>
         <li><a href="?ip=2001:2::1">2001:2::1 (network benchmarking)</a></li>
         <li><a href="?ip=fd00::1">fd00::1 (private network)</a></li>
         <li><a href="?ip=ff02::1">ff02::1 (multicast)</a></li>
@@ -464,6 +464,11 @@
         if (input === null) {
           addElement(results, "p", "That doesn't look like an IP address or range.", "problem");
         } else {
+          // A zone ID, the only use of "%", names a network connection on one
+          // device and isn't part of the address.
+          if (text.includes("%")) {
+            addElement(results, "p", "The zone ID (the part after the %) was left out.", "warning");
+          }
           if (input.prefixLength !== null) {
             showRange(input);
           }
