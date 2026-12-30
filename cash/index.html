@@ -138,7 +138,10 @@
         const input = document.createElement("input");
         input.id = `${parent.id}-${cents}`;
         input.inputMode = "numeric";
+        input.autocapitalize = "off";
         input.autocomplete = "off";
+        input.setAttribute("autocorrect", "off");
+        input.spellcheck = false;
         input.placeholder = "0";
         input.addEventListener("input", showTotal);
 

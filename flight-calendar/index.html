@@ -67,15 +67,15 @@
     </p>
 
     <p>
-      <span class="muted">Example:</span>
+      <span class="muted">Examples:</span>
       <button type="button" data-example="roundTrip">Round trip</button>
+      <button type="button" data-example="connection">Connection</button>
     </p>
     <details>
       <summary>More examples</summary>
       <p>
         <button type="button" data-example="overnight">Overnight</button>
         <button type="button" data-example="dateLine">Lands before it left, by local time</button>
-        <button type="button" data-example="connection">Connection</button>
         <button type="button" data-example="clocksForward">Departs at a time skipped by a clock change</button>
         <button type="button" data-example="clocksBack">Lands in the hour repeated by a clock change</button>
         <button type="button" data-example="unknownAirport">Airport not in the list</button>
@@ -136,7 +136,7 @@
       <fieldset class="flight">
         <legend class="flight-title"></legend>
         <label>Airline <input class="airline" autocapitalize="characters" list="airlines" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search by name or code"></label>
-        <label>Flight number <input class="number" required inputmode="numeric" autocomplete="off" placeholder="41"></label>
+        <label>Flight number <input class="number" required inputmode="numeric" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="41"></label>
 
         <div class="airport" data-end="departure">
           <label>From (airport) <input class="code" required autocapitalize="characters" list="airports" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Code, like SFO, or a big city"></label>
