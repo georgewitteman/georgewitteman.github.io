@@ -83,6 +83,18 @@
       </p>
     </details>
 
+    <!-- The role is on an element that's there from the start, so screen
+         readers announce the messages that appear in it. -->
+    <div role="status">
+      <p id="data-loading" class="muted">Loading the airport and airline lists&hellip;</p>
+      <p id="airports-warning" class="warning" hidden>
+        The airport list didn't load, so choose each airport's time zone yourself.
+      </p>
+      <p id="airlines-warning" class="warning" hidden>
+        The airline list didn't load, so there are no airline suggestions.
+      </p>
+    </div>
+
     <form id="form">
       <label>Confirmation code (optional) <input id="confirmation" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"></label>
 
@@ -112,13 +124,6 @@
         "Add All" button. "Download" saves the file to open or keep.
       </p>
     </div>
-
-    <p id="airports-warning" class="warning" hidden>
-      The airport list didn't load, so choose each airport's time zone yourself.
-    </p>
-    <p id="airlines-warning" class="warning" hidden>
-      The airline list didn't load, so there are no airline suggestions.
-    </p>
 
     <datalist id="airports"></datalist>
     <datalist id="airlines"></datalist>
@@ -269,9 +274,12 @@
       }
 
       // Each list is used as soon as it arrives, even if the other never does.
-      function loadData() {
-        loadList("airports.json", addAirports, "airports-warning");
-        loadList("airlines.json", addAirlines, "airlines-warning");
+      async function loadData() {
+        await Promise.all([
+          loadList("airports.json", addAirports, "airports-warning"),
+          loadList("airlines.json", addAirlines, "airlines-warning"),
+        ]);
+        document.getElementById("data-loading").hidden = true;
       }
 
       // The dropdown label shows the name, since that's what people search
