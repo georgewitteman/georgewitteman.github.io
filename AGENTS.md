@@ -167,6 +167,7 @@ Keep it short and easy to scan:
   airport's time zone can be chosen.
 - `flight-calendar/`: the `.ics` uses `TZID` times with a `VTIMEZONE`
   generated from `Temporal` for each zone, so no zone rules are bundled. The
+  second of a repeated time is in UTC, since `TZID` can't say it. The
   departure airport gets Apple's structured location so Calendar links it to
   Maps. It's undocumented: leave out `X-ADDRESS`, which breaks the link.
 - `icloud-private-relay/ranges.csv`: Apple's list, saved as-is (fields may

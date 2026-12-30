@@ -76,6 +76,8 @@
         <button type="button" data-example="overnight">Overnight</button>
         <button type="button" data-example="dateLine">Lands before it left, by local time</button>
         <button type="button" data-example="connection">Connection</button>
+        <button type="button" data-example="clocksForward">Departs at a time skipped by a clock change</button>
+        <button type="button" data-example="clocksBack">Lands in the hour repeated by a clock change</button>
         <button type="button" data-example="unknownAirport">Airport not in the list</button>
         <button type="button" data-example="backwards">Invalid: arrives before it departs</button>
         <button type="button" data-example="missingZone">Invalid: no time zone</button>
@@ -113,6 +115,7 @@
     </form>
 
     <div id="output" role="status" hidden>
+      <div id="clock-warnings"></div>
       <ul id="flight-list"></ul>
       <p>
         <a id="download">Download .ics</a>
@@ -495,7 +498,8 @@
         output.hidden = true;
       });
 
-      // Each time is a number of days from the first departure, then the time.
+      // Each time is a day, then the time. The day is a number of days from the
+      // first departure, or a date where the example depends on it.
       const EXAMPLES = {
         roundTrip: [
           { airline: "UA", number: "41", from: "SFO", departs: [0, "09:00"], to: "JFK", arrives: [0, "17:30"] },
@@ -510,6 +514,12 @@
         connection: [
           { airline: "BA", number: "45", from: "BOS", departs: [0, "18:30"], to: "LHR", arrives: [1, "06:15"] },
           { airline: "BA", number: "46", from: "LHR", departs: [1, "09:00"], to: "DEL", arrives: [1, "22:45"] },
+        ],
+        clocksForward: [
+          { airline: "UA", number: "50", from: "SFO", departs: ["2030-03-10", "02:30"], to: "LAX", arrives: ["2030-03-10", "05:00"] },
+        ],
+        clocksBack: [
+          { airline: "UA", number: "51", from: "SFO", departs: ["2030-11-03", "01:30"], to: "LAX", arrives: ["2030-11-03", "01:15"] },
         ],
         unknownAirport: [
           { airline: "Example Air", number: "47", from: "SFO", departs: [0, "09:00"], to: "QQQ", toZone: "America/Chicago", arrives: [0, "15:00"] },
@@ -528,7 +538,10 @@
       function showExample(exampleFlights) {
         // Soon enough to look real, whenever this is used.
         const firstDate = Temporal.Now.plainDateISO().add({ days: 30 });
-        const toLocalTime = ([days, time]) => `${firstDate.add({ days })}T${time}`;
+        const toLocalTime = ([day, time]) => {
+          const date = typeof day === "number" ? firstDate.add({ days: day }) : day;
+          return `${date}T${time}`;
+        };
 
         fillForm({
           confirmation: "ABC123",
@@ -715,6 +728,7 @@
         const flight = {
           airline,
           number: readText(flightElement.querySelector(".number")),
+          warnings: [],
         };
 
         // The browser only catches an empty number, not one that's all spaces.
@@ -727,7 +741,27 @@
           const block = flightElement.querySelector(`[data-end="${end}"]`);
           const code = codeFromField(block.querySelector(".code").value);
           const localTime = Temporal.PlainDateTime.from(block.querySelector(".time").value);
-          const time = localTime.toZonedDateTime(block.querySelector(".zone").value);
+          const zone = block.querySelector(".zone").value;
+          let time = localTime.toZonedDateTime(zone);
+
+          // These two only differ for a time that a clock change skips or
+          // repeats.
+          const earlierTime = localTime.toZonedDateTime(zone, { disambiguation: "earlier" });
+          const laterTime = localTime.toZonedDateTime(zone, { disambiguation: "later" });
+          if (!earlierTime.equals(laterTime)) {
+            const subject = `Flight ${number}: the ${end} time`;
+            // A repeated time reads the same both times. A skipped one can't.
+            const isRepeated = earlierTime.toPlainDateTime().equals(laterTime.toPlainDateTime());
+            if (!isRepeated) {
+              const usedTime = time.toPlainTime().toLocaleString(undefined, { timeStyle: "short" });
+              flight.warnings.push(`${subject} doesn't exist in ${zone}, because clocks move forward past it. This uses ${usedTime}, later by the amount they move.`);
+            } else if (end === "arrival" && Temporal.ZonedDateTime.compare(time, flight.departure.time) <= 0) {
+              time = laterTime;
+              flight.warnings.push(`${subject} happens twice in ${zone}, because clocks move back. This uses the second one, since the first isn't after the departure.`);
+            } else {
+              flight.warnings.push(`${subject} happens twice in ${zone}, because clocks move back. This uses the first one.`);
+            }
+          }
 
           if (!/^[A-Z]{3}$/.test(code)) {
             showError(`Flight ${number}: pick an airport from the list, or type its 3-letter code, like SFO.`);
@@ -750,6 +784,17 @@
       function randomId() {
         const bytes = crypto.getRandomValues(new Uint8Array(16));
         return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      }
+
+      // A time that a clock change repeats means the first one when written
+      // with its zone (RFC 5545 section 3.3.5), so the second is written in UTC,
+      // which ends in Z.
+      function formatEventTime(property, time) {
+        const firstReading = time.toPlainDateTime().toZonedDateTime(time.timeZoneId, { disambiguation: "earlier" });
+        if (time.equals(firstReading)) {
+          return `${property};TZID=${time.timeZoneId}:${formatLocal(time)}`;
+        }
+        return `${property}:${formatLocal(time.withTimeZone("UTC"))}Z`;
       }
 
       function buildEvent(flight, confirmation) {
@@ -784,8 +829,8 @@
           "BEGIN:VEVENT",
           `UID:${randomId()}@flight-calendar`,
           `DTSTAMP:${formatNow()}`,
-          `DTSTART;TZID=${departure.time.timeZoneId}:${formatLocal(departure.time)}`,
-          `DTEND;TZID=${arrival.time.timeZoneId}:${formatLocal(arrival.time)}`,
+          formatEventTime("DTSTART", departure.time),
+          formatEventTime("DTEND", arrival.time),
           `SUMMARY:${escapeText(title)}`,
           `LOCATION:${escapeText(airportLabel(departure.code, departure.airport))}`,
         ];
@@ -861,6 +906,15 @@
         // iPhone Safari can open a calendar data URL straight into an
         // add-to-calendar sheet, which a downloaded file doesn't.
         openLink.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(text);
+
+        const clockWarnings = document.getElementById("clock-warnings");
+        clockWarnings.replaceChildren();
+        for (const warning of flights.flatMap((flight) => flight.warnings)) {
+          const paragraph = document.createElement("p");
+          paragraph.className = "warning";
+          paragraph.textContent = warning;
+          clockWarnings.append(paragraph);
+        }
 
         // A wrong date or AM/PM stands out in the flight's length.
         const flightList = document.getElementById("flight-list");
