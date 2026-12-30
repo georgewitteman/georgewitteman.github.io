@@ -88,6 +88,9 @@
         <button type="button" data-example="See https://example.com/">Invalid: text around a link</button>
         <button type="button" data-example="hello">Invalid: not a link</button>
         <button type="button" data-example="42">Invalid: a number</button>
+        <button type="button" data-example="/index.html">Invalid: a file path</button>
+        <button type="button" data-example="a..b">Invalid: two dots together</button>
+        <button type="button" data-example="-.-">Invalid: only punctuation</button>
       </p>
     </details>
 
@@ -738,6 +741,13 @@
         }
 
         const isBare = !SCHEME.test(trimmed);
+        // A bare link that starts with "." or a single "/" is a file path,
+        // which "https://" would turn into a host, as in "/index.html". Two
+        // slashes, as in "//example.com", do come before a host. Browsers
+        // read "\" as "/".
+        if (isBare && /^(\.|[/\\](?![/\\]))/.test(trimmed)) {
+          return null;
+        }
         let url;
         try {
           url = new URL(isBare ? "https://" + trimmed : trimmed);
@@ -757,6 +767,13 @@
         const looksLikeHost =
           url.hostname.includes(".") || url.port !== "" || url.hostname === "localhost";
         if (!looksLikeHost || url.username !== "") {
+          return null;
+        }
+
+        // The host's parts between dots can't be empty or only hyphens, as in
+        // "a..b" or "-.-". One dot at the very end is allowed.
+        const labels = url.hostname.replace(/\.$/, "").split(".");
+        if (labels.some((label) => /^-*$/.test(label))) {
           return null;
         }
 
