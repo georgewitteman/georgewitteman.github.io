@@ -84,6 +84,7 @@
         <button type="button" data-example="5a8b1c00-7d2e-11ef-9a3b-0123456789ab">UUID with time and device</button>
         <button type="button" data-example="1f3bd1a0-1234-6b00-8c21-0123456789ab">UUID with time and device, sortable</button>
         <button type="button" data-example="00000000-0000-0000-0000-000000000000">UUID of all zeros</button>
+        <button type="button" data-example="ffffffff-ffff-ffff-ffff-ffffffffffff">UUID of all f's</button>
         <button type="button" data-example="eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyL.">Invalid: cut-off JWT</button>
         <button type="button" data-example="100%25 of 50%">Invalid: broken URL encoding</button>
         <button type="button" data-example="Hello, world!">Invalid: plain text</button>
@@ -240,6 +241,13 @@
         8: "custom",
       };
 
+      // Two special values with no version, from RFC 9562, sections 5.9
+      // and 5.10.
+      const SPECIAL_UUIDS = {
+        "00000000-0000-0000-0000-000000000000": "the Nil UUID, all zeros",
+        "ffffffff-ffff-ffff-ffff-ffffffffffff": "the Max UUID, all ones in binary",
+      };
+
       // Returns the time inside a UUID, or null if its version has none or
       // isn't handled. The layouts are in RFC 9562, section 5.
       function uuidTime(uuid, version) {
@@ -275,6 +283,12 @@
         addElement(results, "h2", "UUID");
         const list = addElement(results, "dl");
         addElement(list, "dt", "Version");
+
+        const special = SPECIAL_UUIDS[text.toLowerCase()];
+        if (special !== undefined) {
+          addElement(list, "dd", `None: this is ${special}`);
+          return true;
+        }
 
         const [, version, variant] = match;
         if (!/[89ab]/i.test(variant) || !(version in UUID_VERSIONS)) {
