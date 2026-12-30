@@ -107,6 +107,10 @@
           <button type="button" data-example="does-not-exist.invalid">Doesn't exist</button>
           <button type="button" data-example="not a name">Invalid: spaces</button>
           <button type="button" data-example="example..com">Invalid: empty part</button>
+          <button type="button" data-example="010.0.0.1">Invalid: leading zero</button>
+          <button type="button" data-example="192.0.1">Invalid: three parts</button>
+          <button type="button" data-example="0xc0.0.2.1">Invalid: hex</button>
+          <button type="button" data-example="192.0.2.0/24">Invalid: a range</button>
         </p>
       </details>
       <details id="server-settings">
@@ -216,7 +220,9 @@
           return null;
         }
         for (const part of parts) {
-          if (!/^\d{1,3}$/.test(part) || Number(part) > 255) {
+          // "0", or up to three digits without a leading zero. Some tools
+          // read "010" as octal (8), so it would be ambiguous.
+          if (!/^(0|[1-9]\d{0,2})$/.test(part) || Number(part) > 255) {
             return null;
           }
         }
@@ -281,8 +287,9 @@
           return null;
         }
 
-        // Drop a prefix length, like the /24 in 192.0.2.0/24.
-        host = host.replace(/\/\d{1,3}$/, "");
+        // A prefix length, like the /24 in 192.0.2.0/24, means a range of
+        // addresses, which can't be looked up.
+        const isRange = /\/\d{1,3}$/.test(host);
 
         // IPv6 addresses can be in brackets and then have a port and path, like
         // [2001:db8::1]:443/page. In the pattern, \[(.*?)\] captures what's in
@@ -291,13 +298,17 @@
         const ipv6Text = host.replace(/^\[(.*?)\](?::\d+)?(?:\/.*)?$/, "$1");
         const ipv6 = parseIpv6(ipv6Text);
         if (ipv6) {
+          if (isRange) {
+            return null;
+          }
           const nibbles = ipv6.join("").split("").reverse();
           return { name: nibbles.join(".") + ".ip6.arpa", ip: ipv6Text };
         }
 
         // Parsing as a URL host lowercases the name, drops any path or port,
         // and converts international names to the xn-- form DNS uses. It
-        // also writes IPv4 addresses out in full, like 127.1 as 127.0.0.1.
+        // also rewrites other ways of writing IPv4 addresses, like 127.1 as
+        // 127.0.0.1.
         let name;
         try {
           // Some browsers write the "*" in a name like *.example.com as %2A.
@@ -308,6 +319,20 @@
 
         const ipv4 = parseIpv4(name);
         if (ipv4) {
+          // Only accept an address typed the usual way, since the parser's
+          // reading of another form can be a surprise: 010.0.0.1 is 8.0.0.1.
+          // The patterns drop a scheme, a path, a user name, a port, and a
+          // trailing dot.
+          const typed = text
+            .trim()
+            .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")
+            .split(/[\/\\?#]/)[0]
+            .replace(/^.*@/, "")
+            .replace(/:\d*$/, "")
+            .replace(/\.$/, "");
+          if (isRange || typed !== name) {
+            return null;
+          }
           return { name: [...ipv4].reverse().join(".") + ".in-addr.arpa", ip: name };
         }
         // A name in brackets is an IPv6 address in a form not read above.
