@@ -45,11 +45,13 @@ jobs:
             exit 1
           fi
 
-          # A list that suddenly shrinks by half is more likely broken than real.
-          new_count=$(wc -l < "$new")
-          old_count=$(wc -l < "$old")
-          if [ "$new_count" -lt $((old_count / 2)) ]; then
-            echo "::error::Only $new_count lines, down from $old_count."
+          # A list with nothing in it, or that suddenly shrinks by half, is more
+          # likely broken than real. `grep -c .` counts the lines that aren't
+          # blank, and exits with an error when there are none.
+          new_count=$(grep -c . "$new" || true)
+          old_count=$(grep -c . "$old" || true)
+          if [ "$new_count" -eq 0 ] || [ "$new_count" -lt $((old_count / 2)) ]; then
+            echo "::error::Only $new_count lines that aren't blank, down from $old_count."
             exit 1
           fi
 
